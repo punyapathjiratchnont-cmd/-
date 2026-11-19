@@ -2,6 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { auth } from "@/auth";
+import { AUTH_ENABLED, GUEST_KEY } from "@/lib/auth-config";
 
 export type CurrentUser = {
   name: string;
@@ -20,6 +21,15 @@ export async function getOptionalUser(): Promise<CurrentUser | null> {
     email: session.user.email,
     image: session.user.image ?? null,
   };
+}
+
+/**
+ * คีย์ผู้ใช้สำหรับเก็บข้อมูลในเบราว์เซอร์ — อีเมลถ้าเปิดล็อคอิน, "guest" ถ้าปิดอยู่
+ * (ถ้าเปิดล็อคอิน ฟังก์ชันนี้จะบังคับล็อคอินและเด้งไป /login เอง)
+ */
+export async function getUserKey(): Promise<string> {
+  if (!AUTH_ENABLED) return GUEST_KEY;
+  return (await getCurrentUser()).email;
 }
 
 /** ใช้ในหน้าที่ต้องล็อคอิน: ถ้ายังไม่ล็อคอินจะเด้งไป /login */

@@ -20,9 +20,6 @@ export async function AuthNav() {
 
   return (
     <div className="flex items-center gap-4">
-      <Link href="/dashboard" className="font-label text-sm uppercase tracking-wide hover:underline">
-        แดชบอร์ด
-      </Link>
       {user.image ? (
         <Image
           src={user.image}

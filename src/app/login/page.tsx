@@ -23,10 +23,14 @@ async function LoginForm({
   searchParams: PageProps<"/login">["searchParams"];
 }) {
   const { callbackUrl } = await searchParams;
-  const target = typeof callbackUrl === "string" ? callbackUrl : "/dashboard";
+  // อนุญาตเฉพาะ path ภายในเว็บ (กัน open-redirect เช่น //evil.com)
+  const target =
+    typeof callbackUrl === "string" && callbackUrl.startsWith("/") && !callbackUrl.startsWith("//")
+      ? callbackUrl
+      : "/calendar";
 
   // ล็อคอินอยู่แล้ว ไม่ต้องเห็นหน้านี้
-  if (await getOptionalUser()) redirect(target.startsWith("/") ? target : "/dashboard");
+  if (await getOptionalUser()) redirect(target);
 
   return (
     <form action={signInWithGoogle} className="flex flex-col gap-3">
