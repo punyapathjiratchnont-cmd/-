@@ -8,8 +8,8 @@ export const metadata = { title: "เข้าสู่ระบบ | Calender" 
 export default function LoginPage(props: PageProps<"/login">) {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-6 py-24">
-      <h1 className="text-2xl font-semibold tracking-tight">เข้าสู่ระบบ</h1>
-      <Suspense fallback={<div className="h-12 animate-pulse rounded-full bg-black/10 dark:bg-white/10" />}>
+      <h1 className="font-display text-5xl lowercase leading-none">welcome back</h1>
+      <Suspense fallback={<div className="h-12 animate-pulse rounded-full bg-indigo/15" />}>
         <LoginForm searchParams={props.searchParams} />
       </Suspense>
     </main>
@@ -33,7 +33,7 @@ async function LoginForm({
       <input type="hidden" name="callbackUrl" value={target} />
       <button
         type="submit"
-        className="flex h-12 items-center justify-center gap-3 rounded-full border border-black/15 bg-white px-5 font-medium text-zinc-900 transition-colors hover:bg-zinc-50 dark:border-white/20"
+        className="flex h-12 items-center justify-center gap-3 rounded-full border-2 border-indigo bg-white px-5 font-medium text-indigo transition-opacity hover:opacity-85"
       >
         <GoogleIcon />
         เข้าสู่ระบบด้วย Google

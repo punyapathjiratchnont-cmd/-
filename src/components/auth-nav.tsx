@@ -11,7 +11,7 @@ export async function AuthNav() {
     return (
       <Link
         href="/login"
-        className="rounded-full bg-foreground px-4 py-1.5 text-sm font-medium text-background transition-opacity hover:opacity-80"
+        className="font-label rounded-full bg-indigo px-5 py-2 text-sm uppercase tracking-wide text-cream transition-opacity hover:opacity-85"
       >
         เข้าสู่ระบบ
       </Link>
@@ -19,23 +19,23 @@ export async function AuthNav() {
   }
 
   return (
-    <div className="flex items-center gap-3">
-      <Link href="/dashboard" className="text-sm font-medium hover:underline">
+    <div className="flex items-center gap-4">
+      <Link href="/dashboard" className="font-label text-sm uppercase tracking-wide hover:underline">
         แดชบอร์ด
       </Link>
       {user.image ? (
         <Image
           src={user.image}
           alt={user.name}
-          width={28}
-          height={28}
-          className="rounded-full"
+          width={32}
+          height={32}
+          className="rounded-full border-2 border-indigo"
         />
       ) : null}
       <form action={signOutAction}>
         <button
           type="submit"
-          className="rounded-full border border-black/15 px-3 py-1 text-sm transition-colors hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10"
+          className="font-label rounded-full border-2 border-indigo px-4 py-1.5 text-sm uppercase tracking-wide transition-colors hover:bg-indigo hover:text-cream"
         >
           ออกจากระบบ
         </button>
@@ -45,5 +45,5 @@ export async function AuthNav() {
 }
 
 export function AuthNavFallback() {
-  return <div className="h-8 w-24 animate-pulse rounded-full bg-black/10 dark:bg-white/10" />;
+  return <div className="h-9 w-28 animate-pulse rounded-full bg-indigo/15" />;
 }
