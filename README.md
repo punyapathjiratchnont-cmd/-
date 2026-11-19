@@ -1,36 +1,84 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Calender
 
-## Getting Started
+Next.js 16 (App Router, TypeScript, Tailwind v4) + ล็อคอินด้วย Google (Auth.js v5) พร้อม deploy บน Vercel
 
-First, run the development server:
+## โครงสร้างสำคัญ
+
+| ไฟล์ | หน้าที่ |
+| --- | --- |
+| `src/auth.ts` | ตั้งค่า Auth.js + Google provider (JWT session ไม่ต้องมี DB) |
+| `src/app/api/auth/[...nextauth]/route.ts` | endpoint ของ Auth.js (callback ของ Google ชี้มาที่นี่) |
+| `src/proxy.ts` | ด่านแรก: เด้งไป `/login` ถ้าเข้า `/dashboard` โดยไม่ล็อคอิน (Next 16 เรียก middleware ว่า proxy) |
+| `src/lib/auth.ts` | `getOptionalUser()` / `getCurrentUser()` — ตรวจสิทธิ์จริงฝั่ง server |
+| `src/app/actions.ts` | Server Actions: sign in / sign out |
+| `src/app/login`, `src/app/dashboard` | หน้า login และหน้าที่ต้องล็อคอิน |
+
+> โปรเจกต์เปิด `cacheComponents` ไว้ — โค้ดที่อ่าน session ต้องอยู่ใต้ `<Suspense>` (ดูตัวอย่างใน `layout.tsx`, `dashboard/page.tsx`)
+
+## 1) เริ่ม dev ในเครื่อง
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+เปิด http://localhost:3000 — ไฟล์ `.env.local` ถูกสร้างไว้แล้วพร้อม `AUTH_SECRET` แต่ต้องใส่ `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` ก่อนปุ่ม Google ถึงจะใช้ได้ (ขั้นตอนที่ 2)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 2) สร้าง Google OAuth credentials
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. ไปที่ https://console.cloud.google.com/ → สร้างโปรเจกต์ (หรือเลือกอันเดิม)
+2. **APIs & Services → OAuth consent screen**: เลือก External, ใส่ชื่อแอปและอีเมล, เพิ่ม scope `email`, `profile`, `openid`
+   - ระหว่างสถานะ *Testing* ต้องเพิ่มอีเมลที่จะทดสอบใน **Test users**
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID** → ชนิด **Web application**
+4. **Authorized JavaScript origins**
+   - `http://localhost:3000`
+   - `https://<โดเมน-vercel-ของคุณ>` (เพิ่มหลัง deploy)
+5. **Authorized redirect URIs**
+   - `http://localhost:3000/api/auth/callback/google`
+   - `https://<โดเมน-vercel-ของคุณ>/api/auth/callback/google`
+6. คัดลอก Client ID / Client secret ไปใส่ใน `.env.local`:
 
-## Learn More
+```
+AUTH_GOOGLE_ID=xxxxxxxx.apps.googleusercontent.com
+AUTH_GOOGLE_SECRET=GOCSPX-xxxxxxxx
+```
 
-To learn more about Next.js, take a look at the following resources:
+> Google ไม่รองรับ wildcard ใน redirect URI — URL ของ *preview deployment* บน Vercel ที่เปลี่ยนทุกครั้งจึงล็อคอินไม่ได้ ใช้ได้เฉพาะโดเมนหลัก (production / โดเมนที่ตั้งเอง)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 3) Deploy บน Vercel
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Push โค้ดขึ้น GitHub (หรือ GitLab/Bitbucket)
+   ```bash
+   git add -A && git commit -m "Initial commit"
+   git branch -M main
+   git remote add origin <repo-url>
+   git push -u origin main
+   ```
+2. https://vercel.com/new → Import repo → Framework จะถูกตรวจเป็น Next.js อัตโนมัติ (ไม่ต้องตั้ง build command)
+3. **Environment Variables** (Production + Preview ตามต้องการ):
 
-## Deploy on Vercel
+   | ชื่อ | ค่า |
+   | --- | --- |
+   | `AUTH_SECRET` | สร้างค่าใหม่สำหรับ production: `npx auth secret` หรือ `openssl rand -base64 32` (อย่าใช้ซ้ำกับ `.env.local`) |
+   | `AUTH_GOOGLE_ID` | Client ID จากข้อ 2 |
+   | `AUTH_GOOGLE_SECRET` | Client secret จากข้อ 2 |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   ไม่ต้องตั้ง `AUTH_URL` — `trustHost: true` ทำให้ Auth.js ใช้โดเมนที่ Vercel ส่งมาเอง
+4. กด Deploy แล้วนำ URL ที่ได้ไปเพิ่มใน Google Console (ข้อ 2 → origins + redirect URI) จากนั้นลองล็อคอินที่ `https://<โดเมน>/login`
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+หรือใช้ CLI: `npm i -g vercel` → `vercel link` → `vercel env add AUTH_SECRET` (ทำซ้ำสำหรับตัวแปรอื่น) → `vercel --prod`
+
+## คำสั่งที่ใช้บ่อย
+
+```bash
+npm run dev      # dev server
+npm run lint     # ESLint
+npm run build    # production build (ลองก่อน push)
+npm start        # รัน build ที่ได้
+```
+
+## ขั้นต่อไปที่แนะนำ
+
+- ต้องเก็บข้อมูลผู้ใช้/ปฏิทิน → ต่อฐานข้อมูล (เช่น Neon Postgres จาก Vercel Marketplace + Drizzle/Prisma) แล้วใช้ `session.user.email` หรือ `id` เป็นคีย์
+- จำกัดให้เฉพาะบางโดเมนอีเมลล็อคอินได้ → เพิ่ม `callbacks.signIn` ใน `src/auth.ts`
+- อยากอ่านปฏิทิน Google ของผู้ใช้ → ต้องขอ scope `calendar.readonly` ใน provider และเปิด Calendar API
