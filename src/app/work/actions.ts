@@ -2,7 +2,6 @@
 
 // กติกาทั้งหมด (ใครตอบรับได้ สถานะไหนไปไหนได้) บังคับในฐานข้อมูล ที่นี่แค่ส่งต่อและแปลข้อความ
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
 import type { FormState } from "@/app/actions";
 import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -43,11 +42,11 @@ export async function createTask(_prev: FormState, formData: FormData): Promise<
   const { error } = await supabase.rpc("create_task", {
     p_project_id: parsed.project ?? text(formData, "projectId"),
     p_title: parsed.title,
+    // ค่าเริ่มต้นตามคู่มือ: ผู้รับ = ฉัน (ฟอร์มส่งมา), กำหนดส่ง = วันนี้, ความสำคัญ = ปกติ
     p_owner_id: optional(formData, "ownerId"),
-    // ใส่เวลาหรือทำซ้ำแต่ไม่บอกวัน = วันนี้
-    p_due_date: parsed.due ?? (parsed.time || parsed.repeat ? today : null),
+    p_due_date: parsed.due ?? today,
     p_due_time: parsed.time,
-    p_priority: parsed.priority ?? 4,
+    p_priority: parsed.priority && parsed.priority < 4 ? 1 : 4,
     p_repeat: parsed.repeat,
   });
   if (error) return { error: friendly(error) };
@@ -73,7 +72,11 @@ export async function respondTask(_prev: FormState, formData: FormData) {
 }
 
 export async function answerPostpone(_prev: FormState, formData: FormData) {
-  return rpc("answer_postpone", { p_task_id: text(formData, "id"), p_accept: text(formData, "accept") === "true" });
+  return rpc("answer_postpone", {
+    p_task_id: text(formData, "id"),
+    p_accept: text(formData, "accept") === "true",
+    p_date: optional(formData, "date"),
+  });
 }
 
 export async function setStatus(_prev: FormState, formData: FormData) {
@@ -118,9 +121,10 @@ export async function addComment(_prev: FormState, formData: FormData): Promise<
   return {};
 }
 
-export async function deleteTask(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { error, count } = await (await db()).from("tasks").delete({ count: "exact" }).eq("id", text(formData, "id"));
-  if (error) return { error: friendly(error) };
-  if (count === 0) return { error: "ลบได้เฉพาะคนสร้าง ตอนงานยังไม่ได้มอบให้คนอื่น" };
-  redirect("/board");
+export async function deleteTask(_prev: FormState, formData: FormData) {
+  return rpc("delete_task", { p_task_id: text(formData, "id") });
+}
+
+export async function restoreTask(_prev: FormState, formData: FormData) {
+  return rpc("restore_task", { p_task_id: text(formData, "id") });
 }

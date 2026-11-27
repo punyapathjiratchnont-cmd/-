@@ -16,7 +16,7 @@ export async function loadWork() {
   const [projects, members, tasks] = await Promise.all([
     supabase.from("projects").select("id, name, team_id").eq("archived", false).order("created_at"),
     supabase.from("team_members").select("team_id, user_id, profiles(display_name)").order("created_at"),
-    supabase.from("tasks").select("*").or(`status.neq.done,completed_at.gte.${since}`).order("created_at").limit(500),
+    supabase.from("tasks").select("*").is("deleted_at", null).or(`status.neq.done,completed_at.gte.${since}`).order("created_at").limit(500),
   ]);
   if (projects.error || members.error || tasks.error) {
     const error = (projects.error ?? members.error ?? tasks.error)!;

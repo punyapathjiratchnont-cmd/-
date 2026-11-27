@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { setStatus } from "@/app/work/actions";
 import { Avatar } from "@/components/team-ui";
-import { dueText, STATUS_LABEL, STATUS_TONE, type Status, type TeamTask } from "@/lib/work";
+import { daysLate, dueText, STATUS_LABEL, STATUS_TONE, type Status, type TeamTask } from "@/lib/work";
 
 const COLUMNS: Status[] = ["pending", "todo", "doing", "done"];
 /** รอตอบรับย้ายด้วยการลากไม่ได้ ผู้รับต้องกดตอบเอง */
@@ -65,6 +65,7 @@ export function Board({ tasks, today, names }: { tasks: TeamTask[]; today: strin
                     <span className="flex items-center justify-between gap-2 text-[12px] text-ink-2">
                       <span>
                         {dueText(task, today)}
+                        {daysLate(task, today) ? <span className="font-semibold text-danger"> · เลยมา {daysLate(task, today)} วัน</span> : null}
                         {task.is_blocked ? <span className="font-semibold text-danger"> · ติดขัด</span> : null}
                       </span>
                       {task.owner_id ? <Avatar name={names[task.owner_id] ?? "สมาชิก"} seed={task.owner_id} /> : null}

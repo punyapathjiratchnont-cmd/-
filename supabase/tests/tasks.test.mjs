@@ -49,31 +49,36 @@ test("ตอบรับได้เฉพาะผู้รับ และเ�
   assert.equal((await task(id)).status, "todo");
 });
 
-test("ปฏิเสธต้องมีเหตุผล แล้วงานกลับหาผู้มอบ", async () => {
+test("ปฏิเสธต้องมีเหตุผล แล้วงานเข้ากองกลาง", async () => {
   const id = await create(amy);
   await assert.rejects(respond(amy, id, "reject", "  "), /เหตุผล/);
   await respond(amy, id, "reject", "ติดงานอื่น");
   const t = await task(id);
-  assert.deepEqual([t.owner_id, t.status], [alice, "todo"]);
+  assert.deepEqual([t.owner_id, t.status, t.assigned_by], [null, "pool", alice]);
   const [event] = await rows(ann, "select note from public.task_events where task_id = $1 and type = 'rejected'", [id]);
   assert.equal(event.note, "ติดงานอื่น");
 });
 
-test("ขอเลื่อน: ยังรอตอบรับ จนผู้มอบกดยอมรับวันใหม่", async () => {
+test("ขอเลื่อน: ต้องมีเหตุผล ผู้มอบเสนอวันอื่นได้ และยังรอตอบรับจนตกลงกัน", async () => {
   const id = await create(amy, ", '2030-01-01'");
-  await respond(amy, id, "postpone", null, "2030-02-01");
-  assert.equal((await task(id)).status, "pending");
+  await assert.rejects(respond(amy, id, "postpone", null, "2030-02-01"), /เหตุผล/);
+  await respond(amy, id, "postpone", "รอข้อมูล", "2030-02-01");
   await assert.rejects(as(amy, "select public.answer_postpone($1, true)", [id]), /เฉพาะผู้มอบ/);
+  await assert.rejects(as(alice, "select public.answer_postpone($1, false)", [id]), /เสนอกลับ/);
+  await as(alice, "select public.answer_postpone($1, false, '2030-01-15')", [id]);
+  let t = await task(id);
+  assert.deepEqual([t.status, t.due, t.proposed_due_date], ["pending", "2030-01-15", null]);
+  await respond(amy, id, "postpone", "ยังไม่ทัน", "2030-01-20");
   await as(alice, "select public.answer_postpone($1, true)", [id]);
-  const t = await task(id);
-  assert.deepEqual([t.status, t.due, t.proposed_due_date], ["todo", "2030-02-01", null]);
+  t = await task(id);
+  assert.deepEqual([t.status, t.due], ["todo", "2030-01-20"]);
 });
 
 test("กองกลาง: หยิบได้คนเดียว และตั้งเป็นกำลังทำไม่ได้", async () => {
   const id = await create(null);
   await assert.rejects(status(ann, id, "doing"), /ต้องมีคนรับก่อน/);
   await as(ann, "select public.claim_task($1)", [id]);
-  await assert.rejects(as(amy, "select public.claim_task($1)", [id]), /หยิบงานนี้ไปแล้ว/);
+  await assert.rejects(as(amy, "select public.claim_task($1)", [id]), /มีคนหยิบไปแล้ว/);
   assert.equal((await task(id)).owner_id, ann);
 });
 
@@ -108,12 +113,31 @@ test("ทีมอื่นมองไม่เห็นและแตะง�
   await assert.rejects(as(bob, "select public.create_task($1, 'x')", [project]), /ไม่มีสิทธิ์/);
 });
 
-test("ลบได้เฉพาะคนสร้างตอนยังไม่ถึงมือคนอื่น", async () => {
-  const given = await create(amy);
-  assert.equal(await affected(alice, "delete from public.tasks where id = $1", [given]), 0);
-  assert.equal(await affected(amy, "delete from public.tasks where id = $1", [given]), 0);
-  const mine = await create(alice);
-  assert.equal(await affected(alice, "delete from public.tasks where id = $1", [mine]), 1);
+test("ใครในทีมก็ลบและกู้คืนได้ มีประวัติ และงานที่ลบแล้วทำอะไรต่อไม่ได้", async () => {
+  const id = await create(amy);
+  await assert.rejects(as(ann, "delete from public.tasks where id = $1", [id]), /permission denied/);
+  await assert.rejects(as(bob, "select public.delete_task($1)", [id]), /ไม่พบงาน/);
+  await as(ann, "select public.delete_task($1)", [id]);
+  assert.equal((await task(id)).deleted_by, ann);
+  await assert.rejects(respond(amy, id, "accept"), /ไม่พบงาน/);
+  assert.equal(await affected(alice, "update public.tasks set title = 'x' where id = $1", [id]), 0);
+  await assert.rejects(as(bob, "select public.restore_task($1)", [id]), /ไม่พบงาน/);
+  await as(alice, "select public.restore_task($1)", [id]);
+  await respond(amy, id, "accept");
+  const types = (await rows(alice, "select type from public.task_events where task_id = $1", [id])).map((r) => r.type);
+  assert.ok(types.includes("deleted") && types.includes("restored"));
+});
+
+test("แก้เนื้อหาลงประวัติ ความสำคัญมีสองระดับ และย้อนสถานะได้", async () => {
+  const id = await create(alice);
+  await as(ann, "update public.tasks set title = 'ใหม่', priority = 1 where id = $1", [id]);
+  const events = await rows(alice, "select type, actor_id from public.task_events where task_id = $1 and type in ('title','priority')", [id]);
+  assert.deepEqual(events.map((e) => e.type).sort(), ["priority", "title"]);
+  assert.ok(events.every((e) => e.actor_id === ann));
+  await assert.rejects(as(ann, "update public.tasks set priority = 2 where id = $1", [id]), /tasks_priority_check/);
+  await status(alice, id, "done");
+  await status(alice, id, "todo");
+  assert.equal((await task(id)).status, "todo");
 });
 
 test("ออกจากทีม/ลบบัญชี → งานค้างกลับกองกลาง และลบทีมได้", async () => {

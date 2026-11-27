@@ -61,7 +61,7 @@ async function TeamBoard({ searchParams }: { searchParams: PageProps<"/board">["
 
   return (
     <>
-      <NewTaskForm projects={projects} members={members} me={user.id} defaultOwner="pool" />
+      <NewTaskForm projects={projects} members={members} me={user.id} defaultOwner="me" />
 
       <nav aria-label="ตัวกรอง" className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">

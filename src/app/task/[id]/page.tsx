@@ -8,6 +8,7 @@ import {
   claimTask,
   deleteTask,
   respondTask,
+  restoreTask,
   setStatus,
   updateTask,
 } from "@/app/work/actions";
@@ -72,6 +73,28 @@ function describe(event: Event, names: Record<string, string>): string {
       return "ตกลงให้เลื่อน";
     case "postpone_declined":
       return "ยังไม่ให้เลื่อน";
+    case "postpone_countered":
+      return `เสนอวันอื่น ${day(event.to_value)}`;
+    case "deleted":
+      return "ลบงาน";
+    case "restored":
+      return "กู้คืนงาน";
+    case "title":
+      return `เปลี่ยนชื่อ "${event.from_value}" → "${event.to_value}"`;
+    case "description":
+      return "แก้รายละเอียด";
+    case "priority":
+      return `ความสำคัญ → ${event.to_value === "1" ? "สูง" : "ปกติ"}`;
+    case "due_time":
+      return `เวลา → ${event.to_value?.slice(0, 5) ?? "ไม่ระบุ"}`;
+    case "deadline":
+      return `เดดไลน์ → ${day(event.to_value)}`;
+    case "labels":
+      return `ป้ายกำกับ → ${event.to_value || "ไม่มี"}`;
+    case "repeat":
+      return "เปลี่ยนการทำซ้ำ";
+    case "blocked":
+      return event.to_value === "true" ? "ติดธงติดขัด" : "เอาธงติดขัดออก";
     case "repeated":
       return `ทำเสร็จหนึ่งรอบ รอบต่อไป ${day(event.to_value)}`;
     default:
@@ -102,6 +125,18 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
   const idField = <input type="hidden" name="id" value={task.id} />;
   const field = "flex flex-col gap-1 text-[13px] font-medium text-ink-2";
   const today = todayKey();
+
+  if (task.deleted_at) {
+    return (
+      <section className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
+        <p className="text-[15px] font-semibold">ลบงาน &quot;{task.title}&quot; แล้ว</p>
+        <ActionForm action={restoreTask}>
+          {idField}
+          <button type="submit" className={buttonClass}>เลิกทำ</button>
+        </ActionForm>
+      </section>
+    );
+  }
 
   return (
     <>
@@ -142,6 +177,10 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
               ขอเลื่อนเป็นวันที่
               <input type="date" name="date" required min={today} defaultValue={task.proposed_due_date ?? ""} className={inputClass} />
             </label>
+            <label className={`${field} flex-1`}>
+              เหตุผลสั้นๆ
+              <input name="reason" required maxLength={500} className={inputClass} />
+            </label>
             <button type="submit" className={secondaryButtonClass}>ขอเลื่อน</button>
           </ActionForm>
           <ActionForm action={respondTask} className="flex flex-col gap-2 sm:flex-row sm:items-end">
@@ -159,11 +198,19 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
       {iAssigned && task.proposed_due_date ? (
         <section className="flex flex-col gap-2 rounded-2xl border-2 border-attention bg-surface p-4">
           <p className="text-[15px] font-semibold">{person(task.owner_id)} ขอเลื่อนเป็น {formatDay(task.proposed_due_date)}</p>
-          <ActionForm action={answerPostpone} className="flex gap-2">
-            {idField}
-            <button type="submit" name="accept" value="true" className={buttonClass}>ตกลง</button>
-            <button type="submit" name="accept" value="false" className={secondaryButtonClass}>ยังเลื่อนไม่ได้</button>
-          </ActionForm>
+          <div className="flex flex-col gap-2">
+            <ActionForm action={answerPostpone}>
+              <input type="hidden" name="id" value={task.id} />
+              <input type="hidden" name="accept" value="true" />
+              <button type="submit" className={buttonClass}>ยอมรับวันใหม่</button>
+            </ActionForm>
+            <ActionForm action={answerPostpone} className="flex flex-wrap gap-2">
+              <input type="hidden" name="id" value={task.id} />
+              <input type="hidden" name="accept" value="false" />
+              <input type="date" name="date" required aria-label="วันที่เสนอกลับ" className={`${inputClass} !w-auto`} />
+              <button type="submit" className={secondaryButtonClass}>เสนอวันนี้แทน</button>
+            </ActionForm>
+          </div>
         </section>
       ) : null}
 
@@ -270,12 +317,10 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
         </ul>
       </section>
 
-      {task.created_by === user.id && (!task.owner_id || task.owner_id === user.id) ? (
-        <ActionForm action={deleteTask} confirm="ลบงานนี้และประวัติทั้งหมด?">
-          {idField}
-          <button type="submit" className={dangerButtonClass}>ลบงาน</button>
-        </ActionForm>
-      ) : null}
+      <ActionForm action={deleteTask}>
+        {idField}
+        <button type="submit" className={dangerButtonClass}>ลบงาน</button>
+      </ActionForm>
     </>
   );
 }

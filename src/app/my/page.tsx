@@ -1,5 +1,5 @@
 import { answerPostpone, respondTask } from "@/app/work/actions";
-import { ActionForm, buttonClass, secondaryButtonClass } from "@/components/form-ui";
+import { ActionForm, buttonClass, inputClass, secondaryButtonClass } from "@/components/form-ui";
 import { groupClass, rowClass, sectionTitleClass } from "@/components/team-ui";
 import { NewTaskForm } from "@/components/work/new-task-form";
 import { TaskRow } from "@/components/work/task-row";
@@ -39,8 +39,6 @@ async function MyTasks() {
 
   return (
     <>
-      <NewTaskForm projects={projects} members={members} me={user.id} defaultOwner="me" />
-
       {waiting.length ? (
         <section className="flex flex-col gap-3 rounded-2xl border-2 border-attention bg-pending-soft p-4">
           <h2 className={sectionTitleClass}>รอคุณตอบรับ ({waiting.length})</h2>
@@ -65,6 +63,8 @@ async function MyTasks() {
         </section>
       ) : null}
 
+      <NewTaskForm projects={projects} members={members} me={user.id} defaultOwner="me" />
+
       {postpones.length ? (
         <section className="flex flex-col gap-3">
           <h2 className={sectionTitleClass}>เพื่อนขอเลื่อนวัน</h2>
@@ -75,11 +75,19 @@ async function MyTasks() {
                 <p className="text-[13px] text-ink-2">
                   {names[task.owner_id!] ?? "สมาชิก"} ขอเลื่อนเป็น {formatDay(task.proposed_due_date!)}
                 </p>
-                <ActionForm action={answerPostpone} className="flex gap-2">
-                  <input type="hidden" name="id" value={task.id} />
-                  <button type="submit" name="accept" value="true" className={buttonClass}>ตกลง</button>
-                  <button type="submit" name="accept" value="false" className={secondaryButtonClass}>ยังเลื่อนไม่ได้</button>
-                </ActionForm>
+                <div className="flex flex-col gap-2">
+                  <ActionForm action={answerPostpone}>
+                    <input type="hidden" name="id" value={task.id} />
+                    <input type="hidden" name="accept" value="true" />
+                    <button type="submit" className={buttonClass}>ยอมรับวันใหม่</button>
+                  </ActionForm>
+                  <ActionForm action={answerPostpone} className="flex flex-wrap gap-2">
+                    <input type="hidden" name="id" value={task.id} />
+                    <input type="hidden" name="accept" value="false" />
+                    <input type="date" name="date" required aria-label="วันที่เสนอกลับ" className={`${inputClass} !w-auto`} />
+                    <button type="submit" className={secondaryButtonClass}>เสนอวันนี้แทน</button>
+                  </ActionForm>
+                </div>
               </div>
             ))}
           </div>
@@ -102,7 +110,11 @@ async function MyTasks() {
         ) : null,
       )}
 
-      {mine.length === 0 ? <p className="text-[13px] text-ink-2">ยังไม่มีงานของคุณ เพิ่มเองหรือหยิบจากกองกลางได้เลย</p> : null}
+      {!waiting.length && !open.some((t) => t.due_date && t.due_date <= today) ? (
+        <p className="text-sm text-ink-2">
+          ยังไม่มีงานวันนี้ ลองหยิบจาก<Link href="/pool" className="font-semibold text-brand underline">กองกลาง</Link>
+        </p>
+      ) : null}
     </>
   );
 }

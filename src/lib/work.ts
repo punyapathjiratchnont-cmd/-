@@ -20,6 +20,7 @@ export type TeamTask = {
   labels: string[];
   repeat: Repeat | null;
   is_blocked: boolean;
+  deleted_at: string | null;
 };
 
 export type WorkProject = { id: string; name: string; team_id: string };
@@ -44,7 +45,8 @@ export const STATUS_TONE: Record<Status, { rail: string; text: string }> = {
   done: { rail: "bg-done", text: "text-done" },
 };
 
-export const PRIORITY_LABEL: Record<Priority, string> = { 1: "ด่วนมาก", 2: "ด่วน", 3: "ปานกลาง", 4: "ปกติ" };
+/** มีสองระดับ: 1 = สูง, 4 = ปกติ */
+export const PRIORITY_LABEL = { 4: "ปกติ", 1: "สูง" } as const;
 
 export const REPEAT_LABEL: Record<Repeat, string> = {
   daily: "ทุกวัน",
@@ -67,6 +69,12 @@ export function dueText(task: Pick<TeamTask, "due_date" | "due_time">, today: st
   if (!task.due_date) return "ไม่มีกำหนด";
   const day = task.due_date === today ? "วันนี้" : formatDay(task.due_date);
   return task.due_time ? `${day} ${task.due_time.slice(0, 5)}` : day;
+}
+
+/** จำนวนวันที่เลยกำหนด (0 = ยังไม่เลย หรือเสร็จแล้ว) */
+export function daysLate(task: Pick<TeamTask, "due_date" | "status">, today: string): number {
+  if (!task.due_date || task.status === "done" || task.due_date >= today) return 0;
+  return Math.round((Date.parse(today) - Date.parse(task.due_date)) / 86_400_000);
 }
 
 /** เรียง: ความสำคัญ → วันครบกำหนด (ไม่มีไว้ท้าย) → เวลา */

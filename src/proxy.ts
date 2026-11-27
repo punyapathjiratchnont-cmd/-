@@ -27,6 +27,12 @@ export async function proxy(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims();
   const { pathname, search } = request.nextUrl;
+  // เปิดแอปแล้วเจอ "งานของฉัน" เสมอ
+  if (data?.claims && pathname === "/") {
+    const home = NextResponse.redirect(new URL("/my", request.url));
+    response.cookies.getAll().forEach((cookie) => home.cookies.set(cookie));
+    return home;
+  }
   if (!data?.claims && PROTECTED.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     const url = new URL("/login", request.url);
     url.searchParams.set("callbackUrl", pathname + search);
@@ -38,5 +44,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/calendar/:path*", "/tasks/:path*", "/settings/:path*", "/teams/:path*", "/my", "/board", "/pool", "/task/:path*", "/login"],
+  matcher: ["/", "/calendar/:path*", "/tasks/:path*", "/settings/:path*", "/teams/:path*", "/my", "/board", "/pool", "/task/:path*", "/login"],
 };
