@@ -20,6 +20,7 @@ import {
 import { ActionForm, buttonClass, dangerButtonClass, inputClass, secondaryButtonClass } from "@/components/form-ui";
 import { Paper } from "@/components/paper";
 import { Avatar, groupClass, rowClass, sectionTitleClass } from "@/components/team-ui";
+import { TaskCollab } from "@/components/work/task-collab";
 import { REPEATS } from "@/lib/tasks";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -29,6 +30,7 @@ import {
   REPEAT_LABEL,
   STATUS_LABEL,
   STATUS_TONE,
+  TYPE_LABEL,
   todayKey,
   type Status,
   type TeamTask,
@@ -116,6 +118,10 @@ function describe(event: Event, names: Record<string, string>): string {
       return `เอาติ๊กออก${note}`;
     case "item_renamed":
       return `แก้ชื่องานย่อย${note}`;
+    case "part_done":
+      return "ทำส่วนของตัวเองเสร็จ";
+    case "part_undone":
+      return "ยกเลิกติ๊กส่วนของตัวเอง";
     case "repeated":
       return `ทำเสร็จหนึ่งรอบ รอบต่อไป ${day(event.to_value)}`;
     default:
@@ -125,19 +131,21 @@ function describe(event: Event, names: Record<string, string>): string {
 
 async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] }) {
   const { id } = await params;
-  const { user, projects, members, names, colors } = await loadWork();
+  const { user, projects, members, names, colors, tasks, participants, progress } = await loadWork(`/task/${id}`);
   const supabase = await createClient();
   // อ่านตรงจากฐานข้อมูล เพราะงานเก่าหรือโปรเจกต์ที่เก็บเข้าคลังไม่อยู่ในรายการรวม
   const found = await supabase.from("tasks").select("*").eq("id", id).maybeSingle();
   if (!found.data) notFound();
   const task = found.data as TeamTask;
 
-  const [events, comments, items] = await Promise.all([
+  const [events, comments, items, polls, watch] = await Promise.all([
     supabase.from("task_events").select("*").eq("task_id", id).order("created_at"),
     supabase.from("comments").select("id, author_id, body, created_at").eq("task_id", id).order("created_at"),
     supabase.from("checklist_items").select("id, title, done").eq("task_id", id).order("created_at"),
+    supabase.from("poll_options").select("id, starts_at, poll_votes(user_id)").eq("task_id", id).order("starts_at"),
+    supabase.from("watchers").select("user_id").eq("task_id", id).eq("user_id", user.id).maybeSingle(),
   ]);
-  if (events.error || comments.error || items.error) throw new Error("โหลดประวัติงานไม่สำเร็จ");
+  if (events.error || comments.error || items.error || polls.error) throw new Error("โหลดประวัติงานไม่สำเร็จ");
 
   const project = projects.find((p) => p.id === task.project_id);
   const team = members.filter((m) => m.team_id === project?.team_id);
@@ -148,6 +156,13 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
   const field = "flex flex-col gap-1 text-[13px] font-medium text-ink-2";
   const today = todayKey();
   const changeRequest = (events.data as Event[]).findLast((e) => e.type === "changes_requested");
+
+  const pollRows = (polls.data as unknown as { id: string; starts_at: string; poll_votes: { user_id: string }[] }[]).map((o) => ({
+    id: o.id,
+    starts_at: o.starts_at,
+    votes: o.poll_votes.map((v) => v.user_id),
+  }));
+  const isShared = task.task_type !== "single";
 
   if (task.deleted_at) {
     return (
@@ -170,7 +185,9 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
           <span className={`font-semibold ${STATUS_TONE[task.status].text}`}>{mineToAnswer ? "รอคุณตอบรับ" : STATUS_LABEL[task.status]}</span>
           <span className="text-ink-2">· {dueText(task, today)}</span>
           {task.is_blocked ? <span className="font-semibold text-danger">· ติดขัด</span> : null}
+          {isShared ? <span className="rounded-full bg-brand-soft px-2 text-[12px] font-semibold text-brand">งานร่วม · {TYPE_LABEL[task.task_type]}</span> : null}
         </p>
+        {task.parent_id ? <Link href={`/task/${task.parent_id}`} className="text-[13px] text-brand underline">← งานใหญ่</Link> : null}
       </header>
 
       {changeRequest && task.status === "doing" ? (
@@ -200,7 +217,7 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
 
       <dl className={groupClass}>
         {[
-          ["ผู้รับผิดชอบ", task.owner_id ? person(task.owner_id) : "ยังไม่มี (กองกลาง)"],
+          [isShared ? "ผู้ประสานงาน" : "ผู้รับผิดชอบ", task.owner_id ? person(task.owner_id) : "ยังไม่มี (กองกลาง)"],
           ["มอบหมายโดย", person(task.assigned_by)],
           ["ผู้ตรวจ", task.reviewer_id ? person(task.reviewer_id) : "ไม่มี"],
           ["โปรเจกต์", project?.name ?? "เก็บเข้าคลังแล้ว"],
@@ -316,9 +333,24 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
         </ActionForm>
       ) : null}
 
+      <TaskCollab
+        task={task}
+        me={user.id}
+        team={team}
+        names={names}
+        colors={colors}
+        participants={participants.filter((p) => p.task_id === task.id)}
+        subtasks={tasks.filter((t) => t.parent_id === task.id)}
+        childProgress={progress}
+        project={project}
+        polls={pollRows}
+        watching={Boolean(watch.data)}
+        today={today}
+      />
+
       <section className="flex flex-col gap-2">
         <h2 className={`${sectionTitleClass} flex justify-between`}>
-          งานย่อย
+          {task.task_type === "split" ? "เช็กลิสต์" : "งานย่อย"}
           {items.data.length ? (
             <span className="text-[13px] font-normal text-ink-2">
               {items.data.filter((i) => i.done).length} จาก {items.data.length}
@@ -403,7 +435,7 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
         ))}
         <ActionForm key={comments.data.length} action={addComment} className="flex gap-2">
           {idField}
-          <input name="body" required maxLength={2000} aria-label="คอมเมนต์" placeholder="เขียนคอมเมนต์" className={inputClass} />
+          <input name="body" required maxLength={2000} aria-label="คอมเมนต์" placeholder="เขียนคอมเมนต์ พิมพ์ @ชื่อ เพื่อเรียกเพื่อน" className={inputClass} />
           <button type="submit" className={`${buttonClass} shrink-0`}>ส่ง</button>
         </ActionForm>
       </section>

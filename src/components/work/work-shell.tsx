@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { Paper } from "@/components/paper";
 
 /** หัวหน้าเพจตาม Figma: บรรทัดเล็กสีรอง + หัวเรื่องใหญ่ */
-export function WorkShell({ title, subtitle, wide, children }: { title: string; subtitle: string; wide?: boolean; children: ReactNode }) {
+export function WorkShell({ title, subtitle, wide, children }: { title: string; subtitle: ReactNode; wide?: boolean; children: ReactNode }) {
   return (
     <Paper>
       <div className={`mx-auto flex w-full flex-col gap-[18px] ${wide ? "" : "max-w-2xl"}`}>
@@ -14,6 +15,20 @@ export function WorkShell({ title, subtitle, wide, children }: { title: string; 
         <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-subtle" />}>{children}</Suspense>
       </div>
     </Paper>
+  );
+}
+
+/** วันนี้แบบยาวตามเวลาไทย คำนวณตอนเปิดหน้า (ห้ามคำนวณตอน build) */
+async function TodayText() {
+  await connection();
+  return new Intl.DateTimeFormat("th-TH", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Bangkok" }).format(new Date());
+}
+
+export function TodayLabel() {
+  return (
+    <Suspense fallback={" "}>
+      <TodayText />
+    </Suspense>
   );
 }
 

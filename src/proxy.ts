@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_ENABLED, SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 
 /** หน้าที่ต้องล็อคอิน (หน้าอื่นแค่ต่ออายุ session) */
-const PROTECTED = ["/calendar", "/tasks", "/settings", "/teams", "/my", "/board", "/pool", "/task", "/welcome", "/join"];
+const PROTECTED = ["/calendar", "/tasks", "/settings", "/teams", "/my", "/board", "/pool", "/task", "/welcome", "/join", "/daily", "/team", "/notifications", "/search"];
 
 /**
  * ต่ออายุ token ของ Supabase และเด้งคนที่ยังไม่ล็อคอินไป /login
@@ -44,5 +44,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/calendar/:path*", "/tasks/:path*", "/settings/:path*", "/teams/:path*", "/my", "/board", "/pool", "/task/:path*", "/welcome", "/join/:path*", "/login"],
+  matcher: ["/", "/calendar/:path*", "/tasks/:path*", "/settings/:path*", "/teams/:path*", "/my", "/board", "/pool", "/task/:path*", "/welcome", "/join/:path*", "/daily", "/team", "/notifications/:path*", "/search", "/login"],
 };

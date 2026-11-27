@@ -3,9 +3,15 @@ import type { Priority, Repeat } from "@/lib/tasks";
 
 export type Status = "pool" | "pending" | "todo" | "doing" | "review" | "done";
 
+export type TaskType = "single" | "split" | "together" | "checklist";
+
 export type TeamTask = {
   id: string;
   project_id: string;
+  parent_id: string | null;
+  task_type: TaskType;
+  coordinator_id: string | null;
+  completed_at: string | null;
   title: string;
   description: string;
   status: Status;
@@ -47,6 +53,24 @@ export const STATUS_TONE: Record<Status, { rail: string; text: string }> = {
 };
 
 /** มีสองระดับ: 1 = สูง, 4 = ปกติ */
+export const TYPE_LABEL: Record<TaskType, string> = {
+  single: "งานเดี่ยว",
+  split: "แบ่งงานย่อย",
+  together: "ทำพร้อมกัน",
+  checklist: "ทุกคนทำเหมือนกัน",
+};
+
+export type Participant = { task_id: string; user_id: string; role: "member" | "helper"; done: boolean };
+
+/** วันที่ตามเวลาไทยของเวลา ISO */
+export const bkkDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date(iso));
+
+export function addDaysKey(key: string, days: number): string {
+  const d = new Date(`${key}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export const PRIORITY_LABEL = { 4: "ปกติ", 1: "สูง" } as const;
 
 export const REPEAT_LABEL: Record<Repeat, string> = {

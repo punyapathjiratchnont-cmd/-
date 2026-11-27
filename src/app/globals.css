@@ -139,3 +139,9 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ออฟไลน์: อ่านได้ เขียนไม่ได้ (ข้อความบอกเหตุผลอยู่ในแถบด้านบน) */
+:root[data-offline] form :is(button, input, select, textarea) {
+  pointer-events: none;
+  opacity: 0.5;
+}

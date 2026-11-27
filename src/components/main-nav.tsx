@@ -2,10 +2,35 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useT } from "@/hooks/use-settings";
-import type { TKey } from "@/lib/i18n";
+import type { ReactNode } from "react";
 
-const ICON = {
+/** ไอคอนจาก Figma ใช้เป็น mask เพื่อเปลี่ยนสีตามสถานะได้ ส่วนที่ Figma ไม่มีวาดด้วย SVG ชุดเดียวกัน */
+const FIGMA: Record<string, string> = {
+  my: "/figma/check.svg",
+  team: "/figma/users.svg",
+  board: "/figma/cols.svg",
+  pool: "/figma/inbox.svg",
+};
+const DRAWN: Record<string, ReactNode> = {
+  daily: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" />
+    </>
+  ),
+  bell: <path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4s2-1.5 2-6.5M10 19.5a2 2 0 0 0 4 0" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4.5 4.5" />
+    </>
+  ),
+  teams: (
+    <>
+      <rect x="3.5" y="4" width="17" height="16" rx="3" />
+      <path d="M8 9h8M8 13h8M8 17h5" />
+    </>
+  ),
   settings: (
     <>
       <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
@@ -13,61 +38,63 @@ const ICON = {
       <circle cx="8" cy="17" r="2.5" />
     </>
   ),
-} as const;
-
-type IconName = keyof typeof ICON | "tasks" | "teams" | "board" | "pool";
-
-/** ไอคอนจาก Figma ใช้เป็น mask เพื่อให้เปลี่ยนสีตามสถานะได้ */
-const FIGMA_ICON: Partial<Record<IconName, string>> = {
-  tasks: "/figma/check.svg",
-  teams: "/figma/users.svg",
-  board: "/figma/cols.svg",
-  pool: "/figma/inbox.svg",
 };
 
-const ITEMS: { href: string; key: TKey; icon: IconName }[] = [
-  { href: "/my", key: "nav.tasks", icon: "tasks" },
-  { href: "/board", key: "nav.board", icon: "board" },
-  { href: "/pool", key: "nav.pool", icon: "pool" },
-  { href: "/teams", key: "nav.teams", icon: "teams" },
-  { href: "/settings", key: "nav.settings", icon: "settings" },
-];
-
-function Icon({ name, className }: { name: IconName; className: string }) {
-  const src = FIGMA_ICON[name];
-  if (src) {
-    return <span aria-hidden="true" className={`shrink-0 bg-current ${className}`} style={{ mask: `url(${src}) center / contain no-repeat` }} />;
+function Icon({ name, className }: { name: string; className: string }) {
+  if (FIGMA[name]) {
+    return <span aria-hidden="true" className={`shrink-0 bg-current ${className}`} style={{ mask: `url(${FIGMA[name]}) center / contain no-repeat` }} />;
   }
   return (
-    <svg
-      viewBox="0 0 24 24"
-      className={`shrink-0 ${className}`}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {ICON[name as keyof typeof ICON]}
+    <svg viewBox="0 0 24 24" className={`shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {DRAWN[name]}
     </svg>
   );
 }
 
-/**
- * เมนูหลักตาม Figma
- * - จอใหญ่ (D1): รายการแนวตั้งในแถบข้าง
- * - มือถือ (M1): แถบแท็บติดขอบล่าง
- */
-export function MainNav() {
+type Item = { href: string; label: string; icon: string };
+
+/** คอม: เมนูด้านซ้ายครบทุกหน้า */
+const DESKTOP: Item[] = [
+  { href: "/my", label: "งานของฉัน", icon: "my" },
+  { href: "/board", label: "บอร์ดทีม", icon: "board" },
+  { href: "/pool", label: "กองกลาง", icon: "pool" },
+  { href: "/daily", label: "อัปเดตประจำวัน", icon: "daily" },
+  { href: "/team", label: "ภาพรวมทีม", icon: "team" },
+  { href: "/notifications", label: "แจ้งเตือน", icon: "bell" },
+  { href: "/search", label: "ค้นหา", icon: "search" },
+  { href: "/teams", label: "จัดการทีม", icon: "teams" },
+  { href: "/settings", label: "ตั้งค่า", icon: "settings" },
+];
+/** มือถือ: แถบล่าง 4 ปุ่มตามคู่มือ */
+const MOBILE: Item[] = [
+  { href: "/my", label: "งานของฉัน", icon: "my" },
+  { href: "/team", label: "ทีม", icon: "team" },
+  { href: "/daily", label: "อัปเดต", icon: "daily" },
+  { href: "/notifications", label: "แจ้งเตือน", icon: "bell" },
+];
+
+const isActive = (pathname: string, href: string) =>
+  pathname === href || pathname.startsWith(`${href}/`) || (href === "/team" && ["/board", "/pool"].includes(pathname));
+
+function Badge({ count }: { count: number }) {
+  if (!count) return null;
+  return (
+    <span className="ml-auto min-w-5 rounded-full bg-danger px-1.5 text-center text-[11px] font-bold leading-5 text-white">
+      {count > 99 ? "99+" : count}
+      <span className="sr-only"> ยังไม่อ่าน</span>
+    </span>
+  );
+}
+
+export function MainNav({ unread = 0, signedIn = true }: { unread?: number; signedIn?: boolean }) {
   const pathname = usePathname();
-  const t = useT();
+  if (!signedIn) return null;
 
   return (
     <>
-      <nav aria-label={t("nav.main")} className="hidden flex-col gap-0.5 sm:flex">
-        {ITEMS.map((item) => {
-          const active = pathname.startsWith(item.href);
+      <nav aria-label="เมนูหลัก" className="hidden flex-col gap-0.5 sm:flex">
+        {DESKTOP.map((item) => {
+          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
             <Link
               key={item.href}
@@ -78,29 +105,42 @@ export function MainNav() {
               }`}
             >
               <Icon name={item.icon} className="size-[18px]" />
-              {t(item.key)}
+              {item.label}
+              {item.icon === "bell" ? <Badge count={unread} /> : null}
             </Link>
           );
         })}
       </nav>
 
-      <nav
-        aria-label={t("nav.main")}
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden"
+      <Link
+        href="/my?new=1"
+        aria-label="สร้างงานใหม่"
+        className="fixed right-5 bottom-[calc(92px+env(safe-area-inset-bottom))] z-30 flex size-14 items-center justify-center rounded-full bg-brand text-3xl text-white shadow-lg sm:hidden"
       >
-        {ITEMS.map((item) => {
-          const active = pathname.startsWith(item.href);
+        +
+      </Link>
+      <nav
+        aria-label="เมนูหลัก"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-surface px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden"
+      >
+        {MOBILE.map((item) => {
+          const active = isActive(pathname, item.href);
           return (
             <Link
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`flex flex-col items-center gap-[3px] py-1 text-[11px] leading-4 ${
+              className={`relative flex min-h-12 flex-col items-center gap-[3px] py-1 text-[11px] leading-4 ${
                 active ? "font-semibold text-brand" : "font-medium text-ink-3"
               }`}
             >
               <Icon name={item.icon} className="size-[22px]" />
-              {t(item.key)}
+              {item.label}
+              {item.icon === "bell" && unread ? (
+                <span className="absolute top-0 left-1/2 ml-1.5 min-w-4 rounded-full bg-danger px-1 text-center text-[10px] font-bold leading-4 text-white">
+                  {unread > 99 ? "99+" : unread}
+                </span>
+              ) : null}
             </Link>
           );
         })}

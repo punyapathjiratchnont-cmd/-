@@ -38,7 +38,8 @@ export function TaskRow({
           {late ? <span className="font-semibold text-danger">เลยมา {late} วัน</span> : null}
           {task.priority === 1 ? <span className="font-semibold text-danger">สำคัญสูง</span> : null}
           {task.is_blocked ? <span className="font-semibold text-danger">ติดขัด</span> : null}
-          {progress ? <span>งานย่อย {progress.done}/{progress.total}</span> : null}
+          {task.task_type !== "single" ? <span className="font-semibold text-brand">งานร่วม</span> : null}
+          {progress ? <span>{task.task_type === "single" ? "งานย่อย " : "คืบหน้า "}{progress.done}/{progress.total}</span> : null}
           {project ? <span>· {project}</span> : null}
           {task.labels.map((l) => (
             <span key={l}>@{l}</span>

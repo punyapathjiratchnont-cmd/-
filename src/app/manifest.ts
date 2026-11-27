@@ -3,10 +3,11 @@ import type { MetadataRoute } from "next";
 // ทำให้เว็บ "ติดตั้งเป็นแอป" ได้: มือถือ → เมนูเบราว์เซอร์ → เพิ่มลงหน้าจอหลัก / คอม → ไอคอนติดตั้งที่แถบที่อยู่
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Calender",
-    short_name: "Calender",
-    description: "ปฏิทินรายเดือน + รายการงาน (to-do list) ในที่เดียว",
-    start_url: "/calendar",
+    id: "/my",
+    name: "Calender — งานทีม",
+    short_name: "งานทีม",
+    description: "จัดงานทีมที่ทุกคนเท่ากัน มอบงาน ตอบรับ และอัปเดตประจำวัน",
+    start_url: "/my",
     scope: "/",
     display: "standalone",
     background_color: "#f3f4f0",

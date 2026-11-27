@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { IBM_Plex_Sans_Thai } from "next/font/google";
 import { AuthNav, AuthNavFallback } from "@/components/auth-nav";
-import { MainNav } from "@/components/main-nav";
+import { NavLoader } from "@/components/nav-loader";
 import { ReminderWatcher } from "@/components/reminder-watcher";
 import { getOptionalUser } from "@/lib/auth";
 import { AUTH_ENABLED, GUEST_KEY } from "@/lib/supabase/config";
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     icon: [{ url: "/icons/192", sizes: "192x192", type: "image/png" }],
     apple: [{ url: "/icons/180", sizes: "180x180", type: "image/png" }],
   },
-  appleWebApp: { capable: true, title: "Calender", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "งานทีม", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
@@ -59,7 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <span className="text-[15px] font-bold">Calender</span>
           </Link>
           <Suspense fallback={null}>
-            <MainNav />
+            <NavLoader />
           </Suspense>
           {AUTH_ENABLED ? (
             <div className="sm:mt-auto">

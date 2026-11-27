@@ -19,7 +19,7 @@ export default function MyTasksPage() {
 }
 
 async function MyTasks() {
-  const { user, projects, members, tasks, names, colors, progress } = await loadWork();
+  const { user, projects, members, tasks, names, colors, progress, participants } = await loadWork();
   if (!projects.length) return <NeedProject />;
 
   const today = todayKey();
@@ -28,6 +28,9 @@ async function MyTasks() {
   const postpones = tasks.filter((t) => t.status === "pending" && t.assigned_by === user.id && t.proposed_due_date);
   const open = mine.filter((t) => t.status !== "pending" && t.status !== "done");
   const toReview = tasks.filter((t) => t.status === "review" && t.reviewer_id === user.id);
+  const joined = tasks.filter(
+    (t) => t.status !== "done" && t.owner_id !== user.id && participants.some((p) => p.task_id === t.id && p.user_id === user.id),
+  );
 
   const groups: [string, TeamTask[]][] = [
     ["เลยกำหนด", open.filter((t) => t.due_date && t.due_date < today)],
@@ -101,6 +104,20 @@ async function MyTasks() {
                   </ActionForm>
                 </div>
               </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {joined.length ? (
+        <section className="flex flex-col gap-2">
+          <h2 className={`${sectionTitleClass} flex justify-between`}>
+            งานที่ร่วมทำหรือช่วย
+            <span className="text-[13px] font-normal text-ink-2">{joined.length} งาน</span>
+          </h2>
+          <div className={groupClass}>
+            {joined.map((task) => (
+              <TaskRow key={task.id} task={task} today={today} names={names} colors={colors} progress={progress[task.id]} project={projectName(task.project_id)} />
             ))}
           </div>
         </section>

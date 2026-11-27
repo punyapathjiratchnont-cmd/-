@@ -8,6 +8,7 @@ import {
   createProject,
   deleteInviteLink,
   deleteTeam,
+  setDailyTime,
   removeMember,
   setAdmin,
   setProjectArchived,
@@ -46,7 +47,7 @@ async function Team({ params }: { params: PageProps<"/teams/[teamId]">["params"]
   const supabase = await createClient();
 
   // ไม่ใช่สมาชิก = RLS คืนค่าว่าง = ไม่พบหน้า
-  const team = await supabase.from("teams").select("id, name").eq("id", teamId).maybeSingle();
+  const team = await supabase.from("teams").select("id, name, daily_time").eq("id", teamId).maybeSingle();
   if (!team.data) notFound();
 
   const [projects, members, links] = await Promise.all([
@@ -155,6 +156,16 @@ async function Team({ params }: { params: PageProps<"/teams/[teamId]">["params"]
           <input type="hidden" name="teamId" value={teamId} />
           <button type="submit" className={`${buttonClass} w-full`}>สร้างลิงก์เชิญ</button>
         </ActionForm>
+        {isAdmin ? (
+          <ActionForm action={setDailyTime} className="mt-4 flex items-end gap-2">
+            <input type="hidden" name="teamId" value={teamId} />
+            <label className="flex flex-1 flex-col gap-1 text-[13px] font-medium text-ink-2">
+              เวลาเตือนอัปเดตประจำวัน (เวลาไทย)
+              <input type="time" name="dailyTime" required defaultValue={team.data.daily_time.slice(0, 5)} className={inputClass} />
+            </label>
+            <button type="submit" className={`${buttonClass} shrink-0`}>บันทึก</button>
+          </ActionForm>
+        ) : null}
         {isAdmin ? (
           <ActionForm action={deleteTeam} confirm={`ลบทีม "${team.data.name}" และข้อมูลทั้งหมด? กู้คืนไม่ได้`}>
             <input type="hidden" name="teamId" value={teamId} />

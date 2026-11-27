@@ -103,6 +103,17 @@ export async function removeMember(_prev: FormState, formData: FormData): Promis
   return done(result);
 }
 
+export async function setDailyTime(_prev: FormState, formData: FormData): Promise<FormState> {
+  await getCurrentUser();
+  const time = text(formData, "dailyTime");
+  if (!/^d{2}:d{2}$/.test(time)) return { error: "เลือกเวลาให้ถูกต้อง" };
+  const supabase = await createClient();
+  return done(
+    await supabase.from("teams").update({ daily_time: time }, { count: "exact" }).eq("id", text(formData, "teamId")),
+    "บันทึกเวลาเตือนแล้ว",
+  );
+}
+
 export async function deleteTeam(_prev: FormState, formData: FormData): Promise<FormState> {
   await getCurrentUser();
   const supabase = await createClient();
