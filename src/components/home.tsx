@@ -34,7 +34,7 @@ export function Home() {
                 {t("home.openCalendar")}
               </Link>
               <Link
-                href="/tasks"
+                href="/my"
                 className="flex min-h-12 items-center rounded-full border-2 border-cream px-8 text-lg font-medium transition-colors hover:bg-cream hover:text-indigo"
               >
                 {t("home.openTasks")}

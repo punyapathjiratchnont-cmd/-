@@ -1,8 +1,8 @@
-import { clearImages, listImages, putImage } from "@/lib/image-store";
+import { listImages, replaceAllImages } from "@/lib/image-store";
 
 // ไฟล์สำรอง = ทุกอย่างที่แอปเก็บไว้ในเบราว์เซอร์ (localStorage คีย์ขึ้นต้น "calender:" + รูปใน IndexedDB)
 const PREFIX = "calender:";
-const SKIP = new Set(["calender:reminded"]); // บันทึกการแจ้งเตือนที่เตือนไปแล้ว ไม่จำเป็นต้องสำรอง
+const isRemindedKey = (key: string) => key === "calender:reminded" || key.endsWith(":reminded"); // บันทึกการแจ้งเตือนที่เตือนไปแล้ว ไม่จำเป็นต้องสำรอง
 
 export type Backup = {
   app: "calender";
@@ -24,7 +24,7 @@ export async function createBackup(): Promise<Backup> {
   const storage: Record<string, string> = {};
   for (let i = 0; i < window.localStorage.length; i++) {
     const key = window.localStorage.key(i);
-    if (key && key.startsWith(PREFIX) && !SKIP.has(key)) storage[key] = window.localStorage.getItem(key) ?? "";
+    if (key && key.startsWith(PREFIX) && !isRemindedKey(key)) storage[key] = window.localStorage.getItem(key) ?? "";
   }
   const images: Record<string, string> = {};
   for (const [id, blob] of await listImages()) images[id] = await blobToDataUrl(blob);
@@ -56,12 +56,20 @@ export function parseBackup(text: string): Backup {
     throw new Error("invalid");
   }
   const b = data as Partial<Backup> | null;
-  if (!b || b.app !== "calender" || b.version !== 1 || typeof b.storage !== "object" || !b.storage) {
+  if (
+    !b ||
+    b.app !== "calender" ||
+    b.version !== 1 ||
+    typeof b.storage !== "object" ||
+    !b.storage ||
+    Array.isArray(b.storage) ||
+    (b.images !== undefined && (typeof b.images !== "object" || !b.images || Array.isArray(b.images)))
+  ) {
     throw new Error("invalid");
   }
   const storage: Record<string, string> = {};
   for (const [key, value] of Object.entries(b.storage)) {
-    if (key.startsWith(PREFIX) && !SKIP.has(key) && typeof value === "string") storage[key] = value;
+    if (key.startsWith(PREFIX) && !isRemindedKey(key) && typeof value === "string") storage[key] = value;
   }
   const images: Record<string, string> = {};
   for (const [id, url] of Object.entries(b.images ?? {})) {
@@ -70,20 +78,41 @@ export function parseBackup(text: string): Backup {
   return { app: "calender", version: 1, exportedAt: String(b.exportedAt ?? ""), storage, images };
 }
 
-/** แทนที่ข้อมูลปัจจุบันทั้งหมดด้วยข้อมูลในไฟล์สำรอง */
+/** แทนที่ข้อมูลปัจจุบันทั้งหมดด้วยข้อมูลในไฟล์สำรอง (กู้คืนของเดิมกลับหากเขียนล้มเหลว) */
 export async function restoreBackup(backup: Backup): Promise<void> {
   // เตรียมรูปให้เสร็จก่อนลบของเดิม — ถ้าไฟล์เสีย จะได้ไม่เสียข้อมูลปัจจุบัน
   const images: [string, Blob][] = [];
-  for (const [id, url] of Object.entries(backup.images)) images.push([id, await (await fetch(url)).blob()]);
+  for (const [id, url] of Object.entries(backup.images)) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("invalid image");
+    images.push([id, await res.blob()]);
+  }
 
-  const existing: string[] = [];
+  // เก็บ snapshot ของเดิมไว้สำหรับ rollback หากเกิด QuotaExceededError
+  const prevStorage: [string, string][] = [];
   for (let i = 0; i < window.localStorage.length; i++) {
     const key = window.localStorage.key(i);
-    if (key && key.startsWith(PREFIX) && !SKIP.has(key)) existing.push(key);
+    if (key && key.startsWith(PREFIX)) prevStorage.push([key, window.localStorage.getItem(key) ?? ""]);
   }
-  existing.forEach((key) => window.localStorage.removeItem(key));
-  for (const [key, value] of Object.entries(backup.storage)) window.localStorage.setItem(key, value);
+  const prevImages = await listImages();
 
-  await clearImages();
-  for (const [id, blob] of images) await putImage(id, blob);
+  // เขียน IndexedDB แบบ atomic transaction ก่อน (ถ้าพังของเดิมในทั้ง DB และ localStorage ยังอยู่ครบ)
+  await replaceAllImages(images);
+
+  try {
+    for (const [key] of prevStorage) window.localStorage.removeItem(key);
+    for (const [key, value] of Object.entries(backup.storage)) window.localStorage.setItem(key, value);
+  } catch (err) {
+    // Rollback localStorage และ IndexedDB กลับสภาพเดิม
+    for (const key of Object.keys(backup.storage)) window.localStorage.removeItem(key);
+    for (const [key, value] of prevStorage) {
+      try {
+        window.localStorage.setItem(key, value);
+      } catch {
+        // ข้ามหากกู้คืนบางคีย์ไม่ได้
+      }
+    }
+    await replaceAllImages(prevImages).catch(() => {});
+    throw err;
+  }
 }

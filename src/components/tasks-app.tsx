@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { QuickAdd } from "@/components/quick-add";
 import { TaskDetail } from "@/components/task-detail";
 import { TaskRow } from "@/components/task-item";
@@ -20,9 +20,15 @@ const subscribeHash = (cb: () => void) => {
   window.addEventListener("hashchange", cb);
   return () => window.removeEventListener("hashchange", cb);
 };
-const readHash = () => decodeURIComponent(window.location.hash.slice(1)) || DEFAULT_VIEW;
+const readHash = () => {
+  try {
+    return decodeURIComponent(window.location.hash.slice(1)) || DEFAULT_VIEW;
+  } catch {
+    return DEFAULT_VIEW;
+  }
+};
 const setView = (v: string) => {
-  window.location.hash = v;
+  window.location.hash = encodeURIComponent(v);
 };
 
 export function TasksApp({ userKey }: { userKey: string }) {
@@ -41,6 +47,7 @@ export function TasksApp({ userKey }: { userKey: string }) {
   // แถบ "ทำเสร็จแล้ว — เลิกทำ" กันกดติ๊กพลาด (เหมือน Todoist)
   const [justDone, setJustDone] = useState<{ title: string; undo: () => void } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(undoTimer.current), []);
   const completeTask = (t: Task) => {
     clearTimeout(undoTimer.current);
     if (t.done) {
@@ -158,7 +165,9 @@ export function TasksApp({ userKey }: { userKey: string }) {
     body = (
       <>
         {section(tr("view.overdue"), overdue)}
-        {[...byDate.entries()].map(([date, items]) => section(formatDayFull(date), items))}
+        {[...byDate.entries()]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([date, items]) => section(formatDayFull(date), items))}
       </>
     );
   } else if (activeView === "done") {
@@ -193,7 +202,10 @@ export function TasksApp({ userKey }: { userKey: string }) {
     <button
       key={id}
       type="button"
-      onClick={() => setView(id)}
+      onClick={() => {
+        setQuery("");
+        setView(id);
+      }}
       aria-current={!searching && activeView === id ? "page" : undefined}
       className={`flex shrink-0 items-center justify-between gap-3 rounded-full px-5 py-2.5 font-label text-base uppercase tracking-wide transition-colors ${
         !searching && activeView === id ? "bg-indigo text-cream" : "hover:bg-indigo/10"

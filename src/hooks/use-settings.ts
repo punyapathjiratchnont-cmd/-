@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useLocalStorage } from "@/hooks/use-local-storage";
 import { translate, type Lang, type TKey } from "@/lib/i18n";
 import { parseJson } from "@/lib/tasks";
@@ -10,18 +10,33 @@ export type Settings = { lang: Lang; theme: Theme };
 
 export const SETTINGS_KEY = "calender:settings";
 const DEFAULTS: Settings = { lang: "th", theme: "day" };
+const VALID_LANGS = new Set<Lang>(["th", "en"]);
+const VALID_THEMES = new Set<Theme>(["day", "night", "auto"]);
+
+function sanitizeSettings(raw: string | null): Settings {
+  const parsed = parseJson<Partial<Settings> | null>(raw, null);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return DEFAULTS;
+  return {
+    lang: VALID_LANGS.has(parsed.lang as Lang) ? (parsed.lang as Lang) : DEFAULTS.lang,
+    theme: VALID_THEMES.has(parsed.theme as Theme) ? (parsed.theme as Theme) : DEFAULTS.theme,
+  };
+}
 
 /** การตั้งค่าของเว็บ (ภาษา + ธีม) — เก็บใน localStorage ใช้ร่วมทุกหน้า ไม่ผูกกับผู้ใช้ */
 export function useSettings() {
   const [raw, setRaw] = useLocalStorage(SETTINGS_KEY);
-  const settings = useMemo<Settings>(
-    () => ({ ...DEFAULTS, ...parseJson<Partial<Settings>>(raw, {}) }),
-    [raw],
-  );
+  const settings = useMemo<Settings>(() => sanitizeSettings(raw), [raw]);
+
+  // ซิงก์กับ <html> เมื่อเปลี่ยนค่าจากแท็บอื่นด้วย
+  useEffect(() => {
+    if (raw === null) return;
+    document.documentElement.dataset.theme = settings.theme;
+    document.documentElement.lang = settings.lang;
+  }, [raw, settings.lang, settings.theme]);
 
   const update = useCallback(
     (patch: Partial<Settings>) => {
-      setRaw((prev) => JSON.stringify({ ...DEFAULTS, ...parseJson<Partial<Settings>>(prev, {}), ...patch }));
+      setRaw((prev) => JSON.stringify({ ...sanitizeSettings(prev), ...patch }));
       // ใช้กับหน้าที่เปิดอยู่ทันที (ตอนโหลดหน้าครั้งแรก สคริปต์ใน layout เป็นคนตั้งค่าเอง จึงไม่กะพริบ)
       if (patch.theme) document.documentElement.dataset.theme = patch.theme;
       if (patch.lang) document.documentElement.lang = patch.lang;

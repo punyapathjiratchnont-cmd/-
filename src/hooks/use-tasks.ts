@@ -28,8 +28,25 @@ export type NewTask = {
 
 type TaskPatch = Partial<Omit<Task, "id" | "createdAt">>;
 
-const parseTasks = (raw: string | null) =>
-  parseJson<(Partial<Task> & Pick<Task, "id" | "title">)[]>(raw, []).map(normalizeTask);
+function parseTasks(raw: string | null): Task[] {
+  const parsed = parseJson<unknown>(raw, []);
+  if (!Array.isArray(parsed)) return [];
+  return parsed
+    .filter(
+      (item): item is Partial<Task> & Pick<Task, "id" | "title"> =>
+        Boolean(item) && typeof item === "object" && typeof (item as Task).id === "string" && typeof (item as Task).title === "string",
+    )
+    .map(normalizeTask);
+}
+
+function parseProjects(raw: string | null): Project[] {
+  const parsed = parseJson<unknown>(raw, []);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter(
+    (item): item is Project =>
+      Boolean(item) && typeof item === "object" && typeof (item as Project).id === "string" && typeof (item as Project).name === "string",
+  );
+}
 
 /** งาน + โปรเจกต์ของผู้ใช้ ใช้ร่วมกันระหว่างหน้า /tasks และปฏิทิน */
 export function useTasks(userKey: string) {
@@ -37,7 +54,7 @@ export function useTasks(userKey: string) {
   const [rawProjects, setRawProjects] = useLocalStorage(`calender:${userKey}:projects`);
 
   const tasks = useMemo(() => parseTasks(rawTasks), [rawTasks]);
-  const projects = useMemo(() => parseJson<Project[]>(rawProjects, []), [rawProjects]);
+  const projects = useMemo(() => parseProjects(rawProjects), [rawProjects]);
 
   const mutate = (fn: (all: Task[]) => Task[]) =>
     setRawTasks((prev) => {
@@ -91,12 +108,16 @@ export function useTasks(userKey: string) {
   };
 
   const deleteTask = (id: string) => {
-    const task = tasks.find((t) => t.id === id);
-    task?.images.forEach((img) => {
+    let imagesToDelete: TaskImage[] = [];
+    mutate((all) => {
+      const target = all.find((t) => t.id === id);
+      if (target) imagesToDelete = target.images;
+      return all.filter((t) => t.id !== id);
+    });
+    imagesToDelete.forEach((img) => {
       forgetImageUrl(img.id);
       deleteImage(img.id).catch(() => {});
     });
-    mutate((all) => all.filter((t) => t.id !== id));
   };
 
   // ---- งานย่อย ----
@@ -132,7 +153,21 @@ export function useTasks(userKey: string) {
       }
     }
     if (added.length) {
-      mutate((all) => all.map((t) => (t.id === taskId ? { ...t, images: [...t.images, ...added] } : t)));
+      let attached = false;
+      mutate((all) =>
+        all.map((t) => {
+          if (t.id !== taskId) return t;
+          attached = true;
+          return { ...t, images: [...t.images, ...added] };
+        }),
+      );
+      // ถ้าระหว่างอัปโหลดงานถูกลบไปแล้ว ให้ลบรูปที่เพิ่งเก็บออกเพื่อไม่ให้ค้างใน IndexedDB
+      if (!attached) {
+        added.forEach((img) => {
+          forgetImageUrl(img.id);
+          deleteImage(img.id).catch(() => {});
+        });
+      }
     }
     return failed;
   };
@@ -150,7 +185,7 @@ export function useTasks(userKey: string) {
     const clean = name.trim().replace(/\s+/g, "-");
     if (!clean || projects.some((p) => p.name.toLowerCase() === clean.toLowerCase())) return null;
     const project: Project = { id: newId(), name: clean };
-    setRawProjects((prev) => JSON.stringify([...parseJson<Project[]>(prev, []), project]));
+    setRawProjects((prev) => JSON.stringify([...parseProjects(prev), project]));
     return project.id;
   };
 
@@ -158,7 +193,7 @@ export function useTasks(userKey: string) {
   const deleteProject = (id: string) => {
     mutate((all) => all.map((t) => (t.project === id ? { ...t, project: INBOX } : t)));
     setRawProjects((prev) => {
-      const next = parseJson<Project[]>(prev, []).filter((p) => p.id !== id);
+      const next = parseProjects(prev).filter((p) => p.id !== id);
       return next.length ? JSON.stringify(next) : null;
     });
   };

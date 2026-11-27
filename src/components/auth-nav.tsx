@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { signOutAction } from "@/app/actions";
 import { getOptionalUser } from "@/lib/auth";
@@ -11,7 +10,7 @@ export async function AuthNav() {
     return (
       <Link
         href="/login"
-        className="font-label rounded-full bg-indigo px-5 py-2 text-sm uppercase tracking-wide text-cream transition-opacity hover:opacity-85"
+        className="block rounded-[10px] bg-brand px-4 py-2 text-center text-sm font-semibold text-white hover:opacity-90"
       >
         เข้าสู่ระบบ
       </Link>
@@ -19,28 +18,18 @@ export async function AuthNav() {
   }
 
   return (
-    <div className="flex items-center gap-4">
-      {user.image ? (
-        <Image
-          src={user.image}
-          alt={user.name}
-          width={32}
-          height={32}
-          className="rounded-full border-2 border-indigo"
-        />
-      ) : null}
-      <form action={signOutAction}>
-        <button
-          type="submit"
-          className="font-label rounded-full border-2 border-indigo px-4 py-1.5 text-sm uppercase tracking-wide transition-colors hover:bg-indigo hover:text-cream"
-        >
-          ออกจากระบบ
-        </button>
-      </form>
-    </div>
+    <form action={signOutAction}>
+      <button
+        type="submit"
+        title={user.email}
+        className="w-full rounded-[10px] bg-subtle px-4 py-2 text-sm font-semibold hover:opacity-80"
+      >
+        ออกจากระบบ
+      </button>
+    </form>
   );
 }
 
 export function AuthNavFallback() {
-  return <div className="h-9 w-28 animate-pulse rounded-full bg-indigo/15" />;
+  return <div className="h-9 w-28 animate-pulse rounded-[10px] bg-subtle" />;
 }

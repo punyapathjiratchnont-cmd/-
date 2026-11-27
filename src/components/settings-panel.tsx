@@ -11,13 +11,13 @@ const LANGS: { value: Lang; label: string }[] = [
 
 // swatch: [พื้น, ตัวอักษร] ของแต่ละธีม ใช้โชว์ตัวอย่างสีบนปุ่ม (ค่าคงที่ ไม่เปลี่ยนตามธีมที่ใช้อยู่)
 const THEMES: { value: Theme; label: TKey; desc: TKey; swatch: [string, string] }[] = [
-  { value: "day", label: "settings.theme.day", desc: "settings.theme.dayDesc", swatch: ["#eeebda", "#282b4a"] },
-  { value: "night", label: "settings.theme.night", desc: "settings.theme.nightDesc", swatch: ["#282b4a", "#eeebda"] },
+  { value: "day", label: "settings.theme.day", desc: "settings.theme.dayDesc", swatch: ["#f3f4f0", "#151c22"] },
+  { value: "night", label: "settings.theme.night", desc: "settings.theme.nightDesc", swatch: ["#151c22", "#f3f4f0"] },
   {
     value: "auto",
     label: "settings.theme.auto",
     desc: "settings.theme.autoDesc",
-    swatch: ["linear-gradient(135deg, #eeebda 50%, #282b4a 50%)", "#8a8aa0"],
+    swatch: ["linear-gradient(135deg, #f3f4f0 50%, #151c22 50%)", "#8a8aa0"],
   },
 ];
 

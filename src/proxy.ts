@@ -1,21 +1,42 @@
-import { NextResponse } from "next/server";
-import { auth } from "@/auth";
-import { AUTH_ENABLED } from "@/lib/auth-config";
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+import { AUTH_ENABLED, SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
+
+/** หน้าที่ต้องล็อคอิน (หน้าอื่นแค่ต่ออายุ session) */
+const PROTECTED = ["/calendar", "/tasks", "/settings", "/teams", "/my", "/board", "/pool", "/task"];
 
 /**
- * Proxy (เดิมเรียก middleware ใน Next ≤15): เช็คแบบ optimistic ว่าล็อคอินแล้วหรือยัง
- * ไม่ใช่ที่ป้องกันข้อมูลจริง — การตรวจสิทธิ์จริงทำใน getCurrentUser() ที่ src/lib/auth.ts
+ * ต่ออายุ token ของ Supabase และเด้งคนที่ยังไม่ล็อคอินไป /login
+ * ไม่ใช่ที่ป้องกันข้อมูลจริง — ตัวกันจริงคือ RLS ในฐานข้อมูล และ getCurrentUser()
  */
-export const proxy = AUTH_ENABLED
-  ? auth((req) => {
-      if (!req.auth) {
-        const url = new URL("/login", req.nextUrl.origin);
-        url.searchParams.set("callbackUrl", req.nextUrl.pathname);
-        return NextResponse.redirect(url);
-      }
-    })
-  : () => NextResponse.next(); // ปิดล็อคอินอยู่ (ดู src/lib/auth-config.ts)
+export async function proxy(request: NextRequest) {
+  if (!AUTH_ENABLED) return NextResponse.next();
+
+  let response = NextResponse.next({ request });
+  const supabase = createServerClient(SUPABASE_URL, SUPABASE_KEY, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll: (list, headers) => {
+        list.forEach(({ name, value }) => request.cookies.set(name, value));
+        response = NextResponse.next({ request });
+        list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        Object.entries(headers).forEach(([key, value]) => response.headers.set(key, value));
+      },
+    },
+  });
+
+  const { data } = await supabase.auth.getClaims();
+  const { pathname, search } = request.nextUrl;
+  if (!data?.claims && PROTECTED.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    const url = new URL("/login", request.url);
+    url.searchParams.set("callbackUrl", pathname + search);
+    const redirect = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
+  }
+  return response;
+}
 
 export const config = {
-  matcher: ["/calendar/:path*", "/tasks/:path*"],
+  matcher: ["/calendar/:path*", "/tasks/:path*", "/settings/:path*", "/teams/:path*", "/my", "/board", "/pool", "/task/:path*", "/login"],
 };

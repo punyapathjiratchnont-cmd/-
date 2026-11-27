@@ -4,20 +4,23 @@ import { useEffect, useRef, useState } from "react";
 import { useT } from "@/hooks/use-settings";
 import { useTasks } from "@/hooks/use-tasks";
 import { formatDay, parseKey } from "@/lib/date";
-import { DEFAULT_TIME, parseJson, type Task } from "@/lib/tasks";
+import { DEFAULT_TIME, isValidDateKey, parseJson, type Task } from "@/lib/tasks";
 
-const REMINDED_KEY = "calender:reminded";
 const CHECK_EVERY_MS = 20_000;
 const GRACE_MS = 12 * 60 * 60 * 1000; // ไม่เตือนย้อนหลังเกิน 12 ชม. (เช่นเปิดเว็บหลังจากวันผ่านไปนาน)
 
 type Alert = { key: string; title: string; when: string };
 
 function fireTime(task: Task): number | null {
-  if (!task.due || task.reminder === null) return null;
+  if (!task.due || !isValidDateKey(task.due) || task.reminder === null || !Number.isFinite(task.reminder)) {
+    return null;
+  }
   const [h, m] = (task.time ?? DEFAULT_TIME).split(":").map(Number);
+  if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
   const at = parseKey(task.due);
   at.setHours(h, m, 0, 0);
-  return at.getTime() - task.reminder * 60_000;
+  const ts = at.getTime() - task.reminder * 60_000;
+  return Number.isFinite(ts) ? ts : null;
 }
 
 /**
@@ -28,6 +31,7 @@ export function ReminderWatcher({ userKey }: { userKey: string }) {
   const t = useT();
   const { tasks } = useTasks(userKey);
   const tasksRef = useRef<Task[]>(tasks);
+  const seenRef = useRef<Set<string>>(new Set());
   const [alerts, setAlerts] = useState<Alert[]>([]);
 
   useEffect(() => {
@@ -35,11 +39,17 @@ export function ReminderWatcher({ userKey }: { userKey: string }) {
   }, [tasks]);
 
   useEffect(() => {
+    const remindedKey = `calender:${userKey}:reminded`;
+    seenRef.current = new Set();
+
     const check = () => {
       const now = Date.now();
       let reminded: Record<string, number> = {};
       try {
-        reminded = parseJson<Record<string, number>>(window.localStorage.getItem(REMINDED_KEY), {});
+        const parsed = parseJson<unknown>(window.localStorage.getItem(remindedKey), {});
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          reminded = parsed as Record<string, number>;
+        }
       } catch {
         return;
       }
@@ -50,13 +60,14 @@ export function ReminderWatcher({ userKey }: { userKey: string }) {
         const at = fireTime(task);
         if (at === null || now < at || now - at > GRACE_MS) continue;
         const key = `${task.id}@${at}`;
-        if (reminded[key]) continue;
+        if (reminded[key] || seenRef.current.has(key)) continue;
         reminded[key] = now;
+        seenRef.current.add(key);
         const when = `${formatDay(task.due!)}${task.time ? ` ${task.time}` : ""}`;
         fresh.push({ key, title: task.title, when });
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {
           try {
-            new Notification(task.title, { body: when });
+            new Notification(task.title, { body: when, tag: key });
           } catch {
             // บางเบราว์เซอร์มือถือไม่รองรับ constructor นี้ — แถบในหน้าเว็บยังเตือนอยู่
           }
@@ -67,24 +78,30 @@ export function ReminderWatcher({ userKey }: { userKey: string }) {
       // ล้างบันทึกที่เก่าเกิน 3 วัน แล้วเก็บ
       for (const k of Object.keys(reminded)) if (now - reminded[k] > 3 * 24 * 60 * 60 * 1000) delete reminded[k];
       try {
-        window.localStorage.setItem(REMINDED_KEY, JSON.stringify(reminded));
+        window.localStorage.setItem(remindedKey, JSON.stringify(reminded));
       } catch {
-        // storage เต็ม/ปิดอยู่: ข้าม
+        // storage เต็ม/ปิดอยู่: seenRef ยังกันแจ้งเตือนซ้ำในแท็บนี้ไว้
       }
-      setAlerts((prev) => [...prev, ...fresh]);
+      setAlerts((prev) => {
+        const existing = new Set(prev.map((a) => a.key));
+        const unique = fresh.filter((a) => !existing.has(a.key));
+        return unique.length ? [...prev, ...unique] : prev;
+      });
     };
 
     check();
     const id = setInterval(check, CHECK_EVERY_MS);
-    return () => clearInterval(id);
-  }, []);
+    return () => {
+      clearInterval(id);
+      setAlerts([]);
+    };
+  }, [userKey]);
 
   if (!alerts.length) return null;
 
   return (
     <div
       role="region"
-      aria-live="assertive"
       aria-label={t("rem.title")}
       className="fixed inset-x-3 top-3 z-[60] flex flex-col gap-2 sm:left-auto sm:right-4 sm:w-96"
     >

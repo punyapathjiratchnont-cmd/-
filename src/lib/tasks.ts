@@ -126,6 +126,12 @@ function stepRepeat(key: string, repeat: Repeat): string {
   return dateKey(d);
 }
 
+export function isValidDateKey(key: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
+  const d = parseKey(key);
+  return !Number.isNaN(d.getTime()) && dateKey(d) === key;
+}
+
 /** เรียงงาน: ความสำคัญ → วันครบกำหนด (ไม่มีวันไว้ท้าย) → เวลา → เวลาที่สร้าง */
 export function compareTasks(a: Task, b: Task): number {
   if (a.priority !== b.priority) return a.priority - b.priority;
@@ -139,6 +145,7 @@ export function compareTasks(a: Task, b: Task): number {
     if (!b.time) return -1;
     return a.time < b.time ? -1 : 1;
   }
+  if (a.createdAt === b.createdAt) return 0;
   return a.createdAt < b.createdAt ? -1 : 1;
 }
 
@@ -183,7 +190,7 @@ export function parseQuickAdd(input: string, today: string, projects: Project[])
     if (/^p[1-4]$/.test(w)) priority = Number(w[1]) as Priority;
     else if (w === "today" || w === "วันนี้") due = today;
     else if (w === "tomorrow" || w === "พรุ่งนี้") due = addDays(today, 1);
-    else if (/^\d{4}-\d{2}-\d{2}$/.test(w)) due = w;
+    else if (isValidDateKey(w)) due = w;
     else if (/^([01]?\d|2[0-3]):[0-5]\d$/.test(w)) time = w.padStart(5, "0");
     else if (REPEAT_WORDS[w]) repeat = REPEAT_WORDS[w];
     else if (w.length > 1 && w.startsWith("#")) {

@@ -1,45 +1,108 @@
 @import "tailwindcss";
 
-/* พาเลตต์: midnight indigo + vanilla cream */
+/* สีตามตัวแปรในไฟล์ Figma (bg/*, text/*, border/*, brand/*, status/*) */
 :root {
-  --indigo: #282b4a;
-  --cream: #eeebda;
-  /* cream เข้มขึ้นแบบทึบ — ใช้เป็นสี hover ของช่องบนกริดที่พื้นหลังเป็น indigo (ห้ามใช้สีโปร่งใส ไม่งั้นเส้นกริดทะลุ) */
-  --cream-dark: #e2dfc8;
+  --app: #f3f4f0;
+  --surface: #ffffff;
+  --subtle: #e8eae3;
+  --line: #dcdfd6;
+  --ink: #151c22;
+  --ink-2: #55606a;
+  --ink-3: #8a939b;
+  --brand: #2b3fd6;
+  --brand-soft: #e6e9fb;
+  --danger: #c8362b;
+  --danger-soft: #fbe6e3;
+  --done: #1c7c4a;
+  --done-soft: #daf0e2;
+  --pending: #8a5a00;
+  --pending-soft: #fcefcf;
+  --attention: #f2b138;
+  --todo: #4a5560;
+  --todo-soft: #e8eae3;
 }
 
-/*
- * ธีมกลางคืน: สลับค่าสีทั้งชุด (พื้นกลายเป็น indigo ตัวอักษรเป็น cream)
- * ทุกคลาส bg-cream / text-indigo ในแอปอ้างจากตัวแปรเหล่านี้ จึงสลับตามอัตโนมัติ
- * data-theme ถูกตั้งโดยสคริปต์ใน layout.tsx ก่อนวาดหน้า (กันกะพริบ)
- */
+/* ธีมกลางคืน: Figma ยังไม่มีแบบ ค่าชุดนี้กำหนดเอง — data-theme ตั้งโดยสคริปต์ใน layout.tsx */
 :root[data-theme="night"] {
-  --indigo: #eeebda;
-  --cream: #282b4a;
-  --cream-dark: #363a63;
+  --app: #12171c;
+  --surface: #1b2229;
+  --subtle: #272f37;
+  --line: #333d46;
+  --ink: #f3f4f0;
+  --ink-2: #aeb8c0;
+  --ink-3: #7f8a93;
+  --brand: #4a5de0;
+  --brand-soft: #262d55;
+  --danger: #ff8a80;
+  --danger-soft: #4a2522;
+  --done: #74d6a0;
+  --done-soft: #1d3d2c;
+  --pending: #f2c260;
+  --pending-soft: #433414;
+  --todo: #c3ccd4;
+  --todo-soft: #2e3740;
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] {
-    --indigo: #eeebda;
-    --cream: #282b4a;
-    --cream-dark: #363a63;
+    --app: #12171c;
+    --surface: #1b2229;
+    --subtle: #272f37;
+    --line: #333d46;
+    --ink: #f3f4f0;
+    --ink-2: #aeb8c0;
+    --ink-3: #7f8a93;
+    --brand: #4a5de0;
+    --brand-soft: #262d55;
+    --danger: #ff8a80;
+    --danger-soft: #4a2522;
+    --done: #74d6a0;
+    --done-soft: #1d3d2c;
+    --pending: #f2c260;
+    --pending-soft: #433414;
+    --todo: #c3ccd4;
+    --todo-soft: #2e3740;
     color-scheme: dark;
   }
 }
 
 @theme inline {
-  --color-indigo: var(--indigo);
-  --color-cream: var(--cream);
-  --color-cream-dark: var(--cream-dark);
-  --color-background: var(--cream);
-  --color-foreground: var(--indigo);
+  --color-app: var(--app);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-done: var(--done);
+  --color-done-soft: var(--done-soft);
+  --color-pending: var(--pending);
+  --color-pending-soft: var(--pending-soft);
+  --color-attention: var(--attention);
+  --color-todo: var(--todo);
+  --color-todo-soft: var(--todo-soft);
+  --color-background: var(--app);
+  --color-foreground: var(--ink);
 
-  /* ฟอนต์: display serif หนาแบบตัวพิมพ์เล็ก / condensed sans สำหรับป้ายและปุ่ม / Thai sans สำหรับเนื้อหา */
-  --font-display: var(--font-gloock), var(--font-noto-serif-thai), serif;
-  --font-label: var(--font-anton), var(--font-noto-sans-thai), sans-serif;
-  --font-sans: var(--font-noto-sans-thai), system-ui, sans-serif;
+  /* ชื่อเดิมของหน้า to-do/ปฏิทิน ชี้มาสีใหม่ (จะเลิกใช้เมื่อย้ายหน้าเหล่านั้น) */
+  --color-indigo: var(--ink);
+  --color-cream: var(--app);
+  --color-cream-dark: var(--subtle);
+
+  --font-display: var(--font-plex), system-ui, sans-serif;
+  --font-label: var(--font-plex), system-ui, sans-serif;
+  --font-sans: var(--font-plex), system-ui, sans-serif;
+}
+
+@layer base {
+  .font-display {
+    font-weight: 700;
+  }
 }
 
 /* จอใหญ่: ขยายทุกอย่างที่ใช้หน่วย rem (ตัวอักษร ระยะห่าง ปุ่ม) ขึ้น ~12% */
@@ -50,12 +113,12 @@
 }
 
 body {
-  background: var(--cream);
-  color: var(--indigo);
+  background: var(--app);
+  color: var(--ink);
   font-family: var(--font-sans);
 }
 
 ::selection {
-  background: var(--indigo);
-  color: var(--cream);
+  background: var(--brand);
+  color: #fff;
 }

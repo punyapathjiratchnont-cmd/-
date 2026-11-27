@@ -30,10 +30,15 @@ export function TaskImages({
 
   const add = async (list: FileList | null) => {
     const files = [...(list ?? [])];
-    if (!files.length) return;
+    if (!files.length || busy) return;
     setBusy(true);
-    setFailed(await onAdd(files));
-    setBusy(false);
+    try {
+      setFailed(await onAdd(files));
+    } catch {
+      setFailed(files.length);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

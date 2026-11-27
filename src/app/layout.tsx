@@ -1,36 +1,18 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Anton, Gloock, Noto_Sans_Thai, Noto_Serif_Thai } from "next/font/google";
+import { IBM_Plex_Sans_Thai } from "next/font/google";
 import { AuthNav, AuthNavFallback } from "@/components/auth-nav";
 import { MainNav } from "@/components/main-nav";
 import { ReminderWatcher } from "@/components/reminder-watcher";
 import { getOptionalUser } from "@/lib/auth";
-import { AUTH_ENABLED, GUEST_KEY } from "@/lib/auth-config";
+import { AUTH_ENABLED, GUEST_KEY } from "@/lib/supabase/config";
 import "./globals.css";
 
-const gloock = Gloock({
-  variable: "--font-gloock",
-  subsets: ["latin"],
-  weight: "400",
-});
-
-const anton = Anton({
-  variable: "--font-anton",
-  subsets: ["latin"],
-  weight: "400",
-});
-
-const notoSansThai = Noto_Sans_Thai({
-  variable: "--font-noto-sans-thai",
+const plex = IBM_Plex_Sans_Thai({
+  variable: "--font-plex",
   subsets: ["thai", "latin"],
-});
-
-// ใช้เป็น fallback ของ Gloock เวลาหัวข้อเป็นภาษาไทย
-const notoSerifThai = Noto_Serif_Thai({
-  variable: "--font-noto-serif-thai",
-  subsets: ["thai", "latin"],
-  weight: ["700", "900"],
+  weight: ["400", "500", "600", "700"],
 });
 
 // อ่านค่าตั้งค่า (ธีม/ภาษา) จาก localStorage แล้วใส่ที่ <html> ก่อนวาดหน้าแรก → ไม่กะพริบสีผิด
@@ -48,12 +30,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#282b4a",
+  themeColor: "#2b3fd6",
 };
 
-/** ตัวเช็คแจ้งเตือนงาน — ต้องรู้ว่าผู้ใช้คือใคร (ปิดล็อคอินอยู่ = guest) ถ้ายังไม่ล็อคอินก็ไม่ทำงาน */
+/** ตัวเช็คแจ้งเตือนงาน — เปิดล็อคอินอยู่และยังไม่ล็อคอิน จะไม่ทำงาน */
 async function Reminders() {
-  const key = AUTH_ENABLED ? ((await getOptionalUser())?.email ?? null) : GUEST_KEY;
+  const key = !AUTH_ENABLED || (await getOptionalUser()) ? GUEST_KEY : null;
   return key ? <ReminderWatcher userKey={key} /> : null;
 }
 
@@ -64,32 +46,34 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="th"
       data-theme="day"
       suppressHydrationWarning
-      className={`${gloock.variable} ${anton.variable} ${notoSansThai.variable} ${notoSerifThai.variable} h-full antialiased`}
+      className={`${plex.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: SETTINGS_SCRIPT }} />
       </head>
-      <body className="flex min-h-full flex-col bg-cream text-indigo">
-        <header className="flex items-center justify-between gap-4 border-b-2 border-indigo px-4 py-3 sm:px-6">
-          <Link href="/" className="font-display text-3xl lowercase leading-none">
-            calender
+      <body className="flex min-h-full flex-col bg-app text-ink sm:flex-row">
+        {/* จอคอม: แถบข้างซ้าย / มือถือ: หัวเรื่องบางๆ + แถบเมนูล่าง (อยู่ใน MainNav) */}
+        <aside className="flex shrink-0 items-center justify-between gap-5 px-5 py-3 sm:sticky sm:top-0 sm:h-dvh sm:w-[232px] sm:flex-col sm:items-stretch sm:justify-start sm:border-r sm:border-line sm:bg-surface sm:px-4 sm:py-6">
+          <Link href="/" className="flex items-center gap-2.5 sm:px-2">
+            <span className="flex size-8 items-center justify-center rounded-[10px] bg-brand font-bold text-white">C</span>
+            <span className="text-[15px] font-bold">Calender</span>
           </Link>
-          <div className="flex items-center gap-3">
-            <Suspense fallback={null}>
-              <MainNav />
-            </Suspense>
-            {AUTH_ENABLED ? (
+          <Suspense fallback={null}>
+            <MainNav />
+          </Suspense>
+          {AUTH_ENABLED ? (
+            <div className="sm:mt-auto">
               <Suspense fallback={<AuthNavFallback />}>
                 <AuthNav />
               </Suspense>
-            ) : null}
-          </div>
-        </header>
+            </div>
+          ) : null}
+        </aside>
         <Suspense fallback={null}>
           <Reminders />
         </Suspense>
-        {/* pb-16: เว้นที่ไม่ให้แถบเมนูล่าง (มือถือ) บังเนื้อหา */}
-        <div className="flex flex-1 flex-col pb-16 sm:pb-0">{children}</div>
+        {/* pb-20: เว้นที่ไม่ให้แถบเมนูล่าง (มือถือ) บังเนื้อหา */}
+        <div className="flex min-w-0 flex-1 flex-col pb-20 sm:pb-0">{children}</div>
       </body>
     </html>
   );

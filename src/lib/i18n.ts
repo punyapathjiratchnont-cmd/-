@@ -3,8 +3,11 @@ export type Lang = "th" | "en";
 // พจนานุกรมไทย (ต้นฉบับ) — คีย์ทั้งหมดอยู่ที่นี่ ภาษาอังกฤษต้องมีครบทุกคีย์ (TypeScript บังคับให้)
 const th = {
   "nav.main": "เมนูหลัก",
+  "nav.teams": "ทีม",
+  "nav.board": "บอร์ด",
+  "nav.pool": "กองกลาง",
   "nav.calendar": "ปฏิทิน",
-  "nav.tasks": "งาน",
+  "nav.tasks": "งานของฉัน",
   "nav.settings": "ตั้งค่า",
 
   "home.h1": "วางแผนวัน\nของคุณ\nอย่างสบายใจ",
@@ -188,6 +191,9 @@ export type TKey = keyof typeof th;
 
 const en: Record<TKey, string> = {
   "nav.main": "Main menu",
+  "nav.teams": "Teams",
+  "nav.board": "Board",
+  "nav.pool": "Unassigned",
   "nav.calendar": "Calendar",
   "nav.tasks": "Tasks",
   "nav.settings": "Settings",
