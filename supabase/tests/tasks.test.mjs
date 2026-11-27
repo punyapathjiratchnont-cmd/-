@@ -90,7 +90,7 @@ test("สมาชิกคนอื่นเปลี่ยนสถานะ�
   for (const sql of ["delete from public.task_events", "update public.task_events set note = 'x'", "insert into public.task_events (task_id, type) values (gen_random_uuid(), 'x')"]) {
     await assert.rejects(as(alice, sql), /permission denied/);
   }
-  await assert.rejects(status(alice, id, "review"), /สถานะไม่ถูกต้อง/);
+  await assert.rejects(status(alice, id, "review"), /เลือกผู้ตรวจ/);
 });
 
 test("งานทำซ้ำ: ติ๊กเสร็จแล้วเลื่อนไปรอบถัดไปในอนาคต", async () => {

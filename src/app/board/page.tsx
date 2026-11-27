@@ -38,7 +38,7 @@ async function TeamBoard({ searchParams }: { searchParams: PageProps<"/board">["
     project: one("project"),
     owner: one("owner"),
   };
-  const { user, projects, members, tasks, names } = await loadWork();
+  const { user, projects, members, tasks, names, colors, progress } = await loadWork();
   if (!projects.length) return <NeedProject />;
 
   const today = todayKey();
@@ -92,7 +92,7 @@ async function TeamBoard({ searchParams }: { searchParams: PageProps<"/board">["
 
       {query.view === "board" ? (
         <>
-          <Board tasks={shown.filter((t) => t.status !== "pool")} today={today} names={names} />
+          <Board tasks={shown.filter((t) => t.status !== "pool")} today={today} names={names} colors={colors} progress={progress} />
           <p className="text-[13px] text-ink-2">
             งานที่ยังไม่มีเจ้าของอยู่ใน <Link href="/pool" className="font-semibold text-brand underline">กองกลาง</Link>
           </p>
@@ -104,7 +104,7 @@ async function TeamBoard({ searchParams }: { searchParams: PageProps<"/board">["
               <h2 className={sectionTitleClass}>{label} <span className="text-[13px] font-normal text-ink-2">{list.length}</span></h2>
               <div className={groupClass}>
                 {list.map((task) => (
-                  <TaskRow key={task.id} task={task} today={today} names={names} project={projects.find((p) => p.id === task.project_id)?.name} />
+                  <TaskRow key={task.id} task={task} today={today} names={names} colors={colors} progress={progress[task.id]} project={projects.find((p) => p.id === task.project_id)?.name} />
                 ))}
               </div>
             </section>

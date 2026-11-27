@@ -2,11 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { acceptInvitation, createTeam } from "@/app/teams/actions";
+import { createTeam } from "@/app/teams/actions";
 import { ActionForm, buttonClass, inputClass } from "@/components/form-ui";
 import { Paper } from "@/components/paper";
 import { Avatar, groupClass, rowClass, sectionTitleClass } from "@/components/team-ui";
-import { getCurrentUser } from "@/lib/auth";
+import { requireProfile } from "@/lib/profile";
 import { AUTH_ENABLED } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
@@ -27,40 +27,19 @@ export default function TeamsPage() {
 
 async function Teams() {
   if (!AUTH_ENABLED) redirect("/login");
-  await getCurrentUser();
+  await requireProfile("/teams");
   const supabase = await createClient();
-  const [teams, invitations] = await Promise.all([
-    supabase.from("teams").select("id, name").order("created_at"),
-    supabase.rpc("my_invitations"),
-  ]);
-  if (teams.error || invitations.error) throw new Error("โหลดรายการทีมไม่สำเร็จ");
-  const invites = invitations.data as { id: string; team_name: string }[];
+  const teams = await supabase.from("teams").select("id, name").order("created_at");
+  if (teams.error) throw new Error("โหลดรายการทีมไม่สำเร็จ");
 
   return (
     <>
-      {invites.length ? (
-        <section className="flex flex-col gap-3">
-          <h2 className={sectionTitleClass}>คำเชิญ</h2>
-          <div className={groupClass}>
-            {invites.map((invite) => (
-              <div key={invite.id} className={rowClass}>
-                <ActionForm action={acceptInvitation} className="flex items-center justify-between gap-3">
-                  <span className="text-[15px] font-semibold">{invite.team_name}</span>
-                  <input type="hidden" name="id" value={invite.id} />
-                  <button type="submit" className={buttonClass}>เข้าร่วม</button>
-                </ActionForm>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
       {teams.data.length ? (
         <ul className={groupClass}>
           {teams.data.map((team) => (
             <li key={team.id}>
               <Link href={`/teams/${team.id}`} className={`${rowClass} flex items-center gap-3 hover:bg-brand-soft`}>
-                <Avatar name={team.name} seed={team.id} />
+                <Avatar name={team.name} color="brand" />
                 <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{team.name}</span>
                 <Image src="/figma/chevron-right.svg" alt="" width={18} height={18} />
               </Link>
@@ -68,7 +47,7 @@ async function Teams() {
           ))}
         </ul>
       ) : (
-        <p className="text-[13px] text-ink-2">ยังไม่มีทีม สร้างทีมใหม่ หรือขอให้เพื่อนเชิญอีเมลของคุณ</p>
+        <p className="text-[13px] text-ink-2">ยังไม่มีทีม สร้างทีมใหม่ หรือขอลิงก์เชิญจากเพื่อน</p>
       )}
 
       <section className="flex flex-col gap-3">

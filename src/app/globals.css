@@ -18,6 +18,7 @@
   --pending: #8a5a00;
   --pending-soft: #fcefcf;
   --attention: #f2b138;
+  --review: #8a3fd0;
   --todo: #4a5560;
   --todo-soft: #e8eae3;
 }
@@ -84,6 +85,7 @@
   --color-pending: var(--pending);
   --color-pending-soft: var(--pending-soft);
   --color-attention: var(--attention);
+  --color-review: var(--review);
   --color-todo: var(--todo);
   --color-todo-soft: var(--todo-soft);
   --color-background: var(--app);

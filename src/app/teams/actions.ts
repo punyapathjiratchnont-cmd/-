@@ -37,11 +37,11 @@ export async function createTeam(_prev: FormState, formData: FormData): Promise<
   redirect(`/teams/${data}`);
 }
 
-export async function acceptInvitation(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function joinTeam(_prev: FormState, formData: FormData): Promise<FormState> {
   await getCurrentUser();
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("accept_invitation", { p_invitation_id: text(formData, "id") });
-  if (error) return { error: "รับคำเชิญไม่สำเร็จ คำเชิญอาจถูกยกเลิกแล้ว" };
+  const { data, error } = await supabase.rpc("join_team", { p_token: text(formData, "token") });
+  if (error) return { error: "ลิงก์เชิญใช้ไม่ได้แล้ว ขอลิงก์ใหม่จากเพื่อนในทีม" };
   redirect(`/teams/${data}`);
 }
 
@@ -64,24 +64,18 @@ export async function setProjectArchived(_prev: FormState, formData: FormData): 
   );
 }
 
-export async function inviteMember(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function createInviteLink(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await getCurrentUser();
-  const email = text(formData, "email").toLowerCase();
   const supabase = await createClient();
   return done(
-    await supabase
-      .from("team_invitations")
-      .insert({ team_id: text(formData, "teamId"), email, invited_by: user.id }),
-    `เชิญ ${email} แล้ว บอกเพื่อนให้เข้าสู่ระบบด้วยอีเมลนี้ (ระบบยังไม่ส่งอีเมลเชิญ)`,
+    await supabase.from("team_invite_links").insert({ team_id: text(formData, "teamId"), created_by: user.id }),
   );
 }
 
-export async function cancelInvitation(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function deleteInviteLink(_prev: FormState, formData: FormData): Promise<FormState> {
   await getCurrentUser();
   const supabase = await createClient();
-  return done(
-    await supabase.from("team_invitations").delete({ count: "exact" }).eq("id", text(formData, "id")),
-  );
+  return done(await supabase.from("team_invite_links").delete({ count: "exact" }).eq("id", text(formData, "id")));
 }
 
 export async function setAdmin(_prev: FormState, formData: FormData): Promise<FormState> {

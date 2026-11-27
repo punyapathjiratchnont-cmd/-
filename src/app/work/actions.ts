@@ -83,6 +83,44 @@ export async function setStatus(_prev: FormState, formData: FormData) {
   return rpc("set_task_status", { p_task_id: text(formData, "id"), p_status: text(formData, "status") });
 }
 
+export async function setReviewer(_prev: FormState, formData: FormData) {
+  return rpc("set_reviewer", { p_task_id: text(formData, "id"), p_reviewer_id: optional(formData, "reviewerId") });
+}
+
+export async function reviewTask(_prev: FormState, formData: FormData) {
+  return rpc("review_task", {
+    p_task_id: text(formData, "id"),
+    p_approve: text(formData, "approve") === "true",
+    p_note: optional(formData, "note"),
+  });
+}
+
+export async function addItem(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { error } = await (await db())
+    .from("checklist_items")
+    .insert({ task_id: text(formData, "id"), title: text(formData, "title") });
+  if (error) return { error: friendly(error) };
+  refresh();
+  return {};
+}
+
+export async function toggleItem(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { error } = await (await db())
+    .from("checklist_items")
+    .update({ done: text(formData, "done") === "true" })
+    .eq("id", text(formData, "itemId"));
+  if (error) return { error: friendly(error) };
+  refresh();
+  return {};
+}
+
+export async function removeItem(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { error } = await (await db()).from("checklist_items").delete().eq("id", text(formData, "itemId"));
+  if (error) return { error: friendly(error) };
+  refresh();
+  return {};
+}
+
 export async function updateTask(_prev: FormState, formData: FormData): Promise<FormState> {
   const labels = text(formData, "labels").split(",").map((l) => l.trim()).filter(Boolean);
   const { error, count } = await (await db())

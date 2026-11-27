@@ -6,12 +6,24 @@ import { setStatus } from "@/app/work/actions";
 import { Avatar } from "@/components/team-ui";
 import { daysLate, dueText, STATUS_LABEL, STATUS_TONE, type Status, type TeamTask } from "@/lib/work";
 
-const COLUMNS: Status[] = ["pending", "todo", "doing", "done"];
+const COLUMNS: Status[] = ["pending", "todo", "doing", "review", "done"];
 /** รอตอบรับย้ายด้วยการลากไม่ได้ ผู้รับต้องกดตอบเอง */
-const movable = (status: Status) => status === "todo" || status === "doing" || status === "done";
+const movable = (status: Status) => status !== "pending" && status !== "pool";
 
 /** บอร์ดตาม Figma (D1): ลากการ์ดข้ามคอลัมน์ได้ (บนมือถือเปลี่ยนสถานะในหน้ารายละเอียด) */
-export function Board({ tasks, today, names }: { tasks: TeamTask[]; today: string; names: Record<string, string> }) {
+export function Board({
+  tasks,
+  today,
+  names,
+  colors,
+  progress,
+}: {
+  tasks: TeamTask[];
+  today: string;
+  names: Record<string, string>;
+  colors: Record<string, string>;
+  progress: Record<string, { done: number; total: number }>;
+}) {
   const [shown, move] = useOptimistic(tasks, (all, next: { id: string; status: Status }) =>
     all.map((t) => (t.id === next.id ? { ...t, status: next.status } : t)),
   );
@@ -35,7 +47,7 @@ export function Board({ tasks, today, names }: { tasks: TeamTask[]; today: strin
   return (
     <div className="flex flex-col gap-2">
       {error ? <p role="alert" className="text-[13px] font-medium text-danger">{error}</p> : null}
-      <div className="grid auto-cols-[minmax(220px,1fr)] grid-flow-col gap-3 overflow-x-auto pb-2">
+      <div className="grid auto-cols-[minmax(180px,1fr)] grid-flow-col gap-3 overflow-x-auto pb-2">
         {COLUMNS.map((status) => {
           const cards = shown.filter((t) => t.status === status);
           return (
@@ -65,10 +77,11 @@ export function Board({ tasks, today, names }: { tasks: TeamTask[]; today: strin
                     <span className="flex items-center justify-between gap-2 text-[12px] text-ink-2">
                       <span>
                         {dueText(task, today)}
+                        {progress[task.id] ? ` · ${progress[task.id].done}/${progress[task.id].total}` : ""}
                         {daysLate(task, today) ? <span className="font-semibold text-danger"> · เลยมา {daysLate(task, today)} วัน</span> : null}
                         {task.is_blocked ? <span className="font-semibold text-danger"> · ติดขัด</span> : null}
                       </span>
-                      {task.owner_id ? <Avatar name={names[task.owner_id] ?? "สมาชิก"} seed={task.owner_id} /> : null}
+                      {task.owner_id ? <Avatar name={names[task.owner_id] ?? "สมาชิก"} color={colors[task.owner_id]} /> : null}
                     </span>
                   </span>
                 </Link>

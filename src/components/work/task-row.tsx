@@ -8,12 +8,16 @@ export function TaskRow({
   task,
   today,
   names,
+  colors,
+  progress,
   project,
   action,
 }: {
   task: TeamTask;
   today: string;
   names: Record<string, string>;
+  colors?: Record<string, string>;
+  progress?: { done: number; total: number };
   project?: string;
   action?: ReactNode;
 }) {
@@ -34,6 +38,7 @@ export function TaskRow({
           {late ? <span className="font-semibold text-danger">เลยมา {late} วัน</span> : null}
           {task.priority === 1 ? <span className="font-semibold text-danger">สำคัญสูง</span> : null}
           {task.is_blocked ? <span className="font-semibold text-danger">ติดขัด</span> : null}
+          {progress ? <span>งานย่อย {progress.done}/{progress.total}</span> : null}
           {project ? <span>· {project}</span> : null}
           {task.labels.map((l) => (
             <span key={l}>@{l}</span>
@@ -41,7 +46,7 @@ export function TaskRow({
         </p>
       </Link>
       <div className="flex shrink-0 items-center px-3">
-        {action ?? (owner ? <span title={owner}><Avatar name={owner} seed={task.owner_id!} /></span> : null)}
+        {action ?? (owner ? <span title={owner}><Avatar name={owner} color={colors?.[task.owner_id!]} /></span> : null)}
       </div>
     </div>
   );

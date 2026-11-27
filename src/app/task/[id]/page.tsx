@@ -3,13 +3,18 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import {
   addComment,
+  addItem,
   answerPostpone,
   assignTask,
   claimTask,
   deleteTask,
+  removeItem,
   respondTask,
   restoreTask,
+  reviewTask,
+  setReviewer,
   setStatus,
+  toggleItem,
   updateTask,
 } from "@/app/work/actions";
 import { ActionForm, buttonClass, dangerButtonClass, inputClass, secondaryButtonClass } from "@/components/form-ui";
@@ -95,6 +100,22 @@ function describe(event: Event, names: Record<string, string>): string {
       return "เปลี่ยนการทำซ้ำ";
     case "blocked":
       return event.to_value === "true" ? "ติดธงติดขัด" : "เอาธงติดขัดออก";
+    case "reviewer":
+      return event.to_value ? `ผู้ตรวจ → ${person(event.to_value)}` : "เอาผู้ตรวจออก";
+    case "approved":
+      return "อนุมัติงาน";
+    case "changes_requested":
+      return `ขอแก้${note}`;
+    case "item_added":
+      return `เพิ่มงานย่อย${note}`;
+    case "item_removed":
+      return `ลบงานย่อย${note}`;
+    case "item_done":
+      return `ติ๊กเสร็จ${note}`;
+    case "item_undone":
+      return `เอาติ๊กออก${note}`;
+    case "item_renamed":
+      return `แก้ชื่องานย่อย${note}`;
     case "repeated":
       return `ทำเสร็จหนึ่งรอบ รอบต่อไป ${day(event.to_value)}`;
     default:
@@ -104,18 +125,19 @@ function describe(event: Event, names: Record<string, string>): string {
 
 async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] }) {
   const { id } = await params;
-  const { user, projects, members, names } = await loadWork();
+  const { user, projects, members, names, colors } = await loadWork();
   const supabase = await createClient();
   // อ่านตรงจากฐานข้อมูล เพราะงานเก่าหรือโปรเจกต์ที่เก็บเข้าคลังไม่อยู่ในรายการรวม
   const found = await supabase.from("tasks").select("*").eq("id", id).maybeSingle();
   if (!found.data) notFound();
   const task = found.data as TeamTask;
 
-  const [events, comments] = await Promise.all([
+  const [events, comments, items] = await Promise.all([
     supabase.from("task_events").select("*").eq("task_id", id).order("created_at"),
     supabase.from("comments").select("id, author_id, body, created_at").eq("task_id", id).order("created_at"),
+    supabase.from("checklist_items").select("id, title, done").eq("task_id", id).order("created_at"),
   ]);
-  if (events.error || comments.error) throw new Error("โหลดประวัติงานไม่สำเร็จ");
+  if (events.error || comments.error || items.error) throw new Error("โหลดประวัติงานไม่สำเร็จ");
 
   const project = projects.find((p) => p.id === task.project_id);
   const team = members.filter((m) => m.team_id === project?.team_id);
@@ -125,6 +147,7 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
   const idField = <input type="hidden" name="id" value={task.id} />;
   const field = "flex flex-col gap-1 text-[13px] font-medium text-ink-2";
   const today = todayKey();
+  const changeRequest = (events.data as Event[]).findLast((e) => e.type === "changes_requested");
 
   if (task.deleted_at) {
     return (
@@ -150,10 +173,36 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
         </p>
       </header>
 
+      {changeRequest && task.status === "doing" ? (
+        <p className="rounded-2xl border-2 border-attention bg-pending-soft p-4 text-sm">
+          <span className="font-semibold">{person(changeRequest.actor_id)} ขอแก้:</span> {changeRequest.note}
+        </p>
+      ) : null}
+
+      {task.status === "review" && task.reviewer_id === user.id ? (
+        <section className="flex flex-col gap-3 rounded-2xl border-2 border-attention bg-surface p-4">
+          <ActionForm action={reviewTask}>
+            {idField}
+            <input type="hidden" name="approve" value="true" />
+            <button type="submit" className={`${buttonClass} w-full`}>อนุมัติ</button>
+          </ActionForm>
+          <ActionForm action={reviewTask} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            {idField}
+            <input type="hidden" name="approve" value="false" />
+            <label className={`${field} flex-1`}>
+              ต้องแก้อะไร
+              <input name="note" required maxLength={500} className={inputClass} />
+            </label>
+            <button type="submit" className={secondaryButtonClass}>ขอแก้</button>
+          </ActionForm>
+        </section>
+      ) : null}
+
       <dl className={groupClass}>
         {[
           ["ผู้รับผิดชอบ", task.owner_id ? person(task.owner_id) : "ยังไม่มี (กองกลาง)"],
           ["มอบหมายโดย", person(task.assigned_by)],
+          ["ผู้ตรวจ", task.reviewer_id ? person(task.reviewer_id) : "ไม่มี"],
           ["โปรเจกต์", project?.name ?? "เก็บเข้าคลังแล้ว"],
         ].map(([label, value]) => (
           <div key={label} className={`${rowClass} flex justify-between gap-3 text-sm`}>
@@ -224,7 +273,7 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
       {task.owner_id && task.status !== "pending" ? (
         <ActionForm action={setStatus} className="flex gap-2">
           {idField}
-          {(["todo", "doing", "done"] as const).map((s) => (
+          {(["todo", "doing", task.reviewer_id && task.status !== "done" ? "review" : "done"] as const).map((s) => (
             <button
               key={s}
               type="submit"
@@ -233,7 +282,7 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
               aria-pressed={task.status === s}
               className={`${task.status === s ? buttonClass : secondaryButtonClass} flex-1`}
             >
-              {STATUS_LABEL[s]}
+              {s === "review" && task.status !== "review" ? "ส่งตรวจ" : STATUS_LABEL[s]}
             </button>
           ))}
         </ActionForm>
@@ -251,6 +300,59 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
           <button type="submit" className={`${secondaryButtonClass} shrink-0`}>มอบหมาย</button>
         </ActionForm>
       ) : null}
+
+      {task.status !== "done" ? (
+        <ActionForm key={`${task.owner_id}-${task.reviewer_id}`} action={setReviewer} className="flex gap-2">
+          {idField}
+          <select name="reviewerId" aria-label="ผู้ตรวจ" defaultValue={task.reviewer_id ?? ""} className={inputClass}>
+            <option value="">ไม่ต้องตรวจ</option>
+            {team
+              .filter((m) => m.user_id !== task.owner_id)
+              .map((m) => (
+                <option key={m.user_id} value={m.user_id}>{m.user_id === user.id ? "ฉัน" : m.name}</option>
+              ))}
+          </select>
+          <button type="submit" className={`${secondaryButtonClass} shrink-0`}>ตั้งผู้ตรวจ</button>
+        </ActionForm>
+      ) : null}
+
+      <section className="flex flex-col gap-2">
+        <h2 className={`${sectionTitleClass} flex justify-between`}>
+          งานย่อย
+          {items.data.length ? (
+            <span className="text-[13px] font-normal text-ink-2">
+              {items.data.filter((i) => i.done).length} จาก {items.data.length}
+            </span>
+          ) : null}
+        </h2>
+        <div className={groupClass}>
+          {items.data.map((item) => (
+            <div key={item.id} className="flex items-center gap-1 bg-surface pr-2">
+              <div className="min-w-0 flex-1">
+                <ActionForm action={toggleItem}>
+                  <input type="hidden" name="itemId" value={item.id} />
+                  <input type="hidden" name="done" value={String(!item.done)} />
+                  <button type="submit" aria-pressed={item.done} className="flex min-h-12 w-full items-center gap-3 px-4 text-left text-[15px]">
+                    <span aria-hidden="true" className={`flex size-[22px] shrink-0 items-center justify-center rounded-md text-sm text-white ${item.done ? "bg-done" : "border-2 border-line"}`}>
+                      {item.done ? "✓" : ""}
+                    </span>
+                    <span className={`min-w-0 break-words ${item.done ? "text-ink-3 line-through" : ""}`}>{item.title}</span>
+                  </button>
+                </ActionForm>
+              </div>
+              <ActionForm action={removeItem}>
+                <input type="hidden" name="itemId" value={item.id} />
+                <button type="submit" aria-label={`ลบ ${item.title}`} className="size-11 rounded-full text-ink-3 hover:bg-subtle">×</button>
+              </ActionForm>
+            </div>
+          ))}
+        </div>
+        <ActionForm key={items.data.length} action={addItem} className="flex gap-2">
+          {idField}
+          <input name="title" required maxLength={200} aria-label="งานย่อยใหม่" placeholder="เพิ่มงานย่อย" className={inputClass} />
+          <button type="submit" className={`${secondaryButtonClass} shrink-0`}>เพิ่ม</button>
+        </ActionForm>
+      </section>
 
       <details className="rounded-2xl bg-surface p-4">
         <summary className="cursor-pointer text-base font-bold">แก้ไขรายละเอียด</summary>
@@ -292,7 +394,7 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
         <h2 className={sectionTitleClass}>คอมเมนต์</h2>
         {(comments.data as Comment[]).map((c) => (
           <div key={c.id} className="flex gap-2.5 rounded-[12px] bg-surface p-3">
-            <Avatar name={person(c.author_id)} seed={c.author_id ?? c.id} />
+            <Avatar name={person(c.author_id)} color={colors[c.author_id ?? ""]} />
             <div className="min-w-0">
               <p className="text-[12px] font-medium text-ink-2">{person(c.author_id)} · {when(c.created_at)}</p>
               <p className="whitespace-pre-wrap break-words text-sm">{c.body}</p>

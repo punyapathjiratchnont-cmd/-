@@ -14,6 +14,8 @@ export default function SettingsPage() {
       </Suspense>
       {/* งานใน to-do ส่วนตัวเดิมยังอยู่ในเบราว์เซอร์ */}
       <p className="mx-auto mt-8 w-full max-w-2xl text-[13px] text-ink-2">
+        <Link href="/welcome?next=/settings" className="font-semibold text-brand underline">แก้ชื่อและสีของฉัน</Link>
+        <br />
         ข้อมูลเดิมในเครื่องนี้: <Link href="/tasks" className="font-semibold text-brand underline">to-do ส่วนตัว</Link>
         {" · "}
         <Link href="/calendar" className="font-semibold text-brand underline">ปฏิทิน</Link>

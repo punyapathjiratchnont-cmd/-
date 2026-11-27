@@ -3,10 +3,16 @@ export const groupClass = "flex flex-col gap-px overflow-hidden rounded-2xl bg-l
 export const rowClass = "bg-surface px-4 py-3";
 export const sectionTitleClass = "text-base font-bold";
 
-const TONES = ["bg-done-soft text-done", "bg-brand-soft text-brand", "bg-pending-soft text-pending", "bg-todo-soft text-todo"];
+/** สีอวาตาร์ที่ผู้ใช้เลือกได้ (ตรงกับ check constraint ในฐานข้อมูล) */
+export const AVATAR_COLORS = {
+  brand: { tone: "bg-brand-soft text-brand", label: "น้ำเงิน" },
+  done: { tone: "bg-done-soft text-done", label: "เขียว" },
+  pending: { tone: "bg-pending-soft text-pending", label: "เหลือง" },
+  todo: { tone: "bg-todo-soft text-todo", label: "เทา" },
+} as const;
 
-export function Avatar({ name, seed }: { name: string; seed: string }) {
-  const tone = TONES[[...seed].reduce((sum, c) => sum + c.charCodeAt(0), 0) % TONES.length];
+export function Avatar({ name, color }: { name: string; color?: string }) {
+  const tone = (AVATAR_COLORS[color as keyof typeof AVATAR_COLORS] ?? AVATAR_COLORS.todo).tone;
   // สระหน้า (เ แ โ ใ ไ) ไม่ใช้เป็นอักษรย่อ
   const initial = [...name.trim().replace(/^[เแโใไ]/, "")][0]?.toUpperCase() ?? "?";
   return (

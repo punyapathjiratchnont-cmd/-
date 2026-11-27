@@ -19,7 +19,7 @@ export default function MyTasksPage() {
 }
 
 async function MyTasks() {
-  const { user, projects, members, tasks, names } = await loadWork();
+  const { user, projects, members, tasks, names, colors, progress } = await loadWork();
   if (!projects.length) return <NeedProject />;
 
   const today = todayKey();
@@ -27,6 +27,7 @@ async function MyTasks() {
   const waiting = mine.filter((t) => t.status === "pending");
   const postpones = tasks.filter((t) => t.status === "pending" && t.assigned_by === user.id && t.proposed_due_date);
   const open = mine.filter((t) => t.status !== "pending" && t.status !== "done");
+  const toReview = tasks.filter((t) => t.status === "review" && t.reviewer_id === user.id);
 
   const groups: [string, TeamTask[]][] = [
     ["เลยกำหนด", open.filter((t) => t.due_date && t.due_date < today)],
@@ -60,6 +61,17 @@ async function MyTasks() {
               </div>
             </div>
           ))}
+        </section>
+      ) : null}
+
+      {toReview.length ? (
+        <section className="flex flex-col gap-2 rounded-2xl border-2 border-attention bg-pending-soft p-4">
+          <h2 className={sectionTitleClass}>รอคุณตรวจ ({toReview.length})</h2>
+          <div className={groupClass}>
+            {toReview.map((task) => (
+              <TaskRow key={task.id} task={task} today={today} names={names} colors={colors} progress={progress[task.id]} />
+            ))}
+          </div>
         </section>
       ) : null}
 
@@ -103,14 +115,14 @@ async function MyTasks() {
             </h2>
             <div className={groupClass}>
               {list.map((task) => (
-                <TaskRow key={task.id} task={task} today={today} names={names} project={projectName(task.project_id)} />
+                <TaskRow key={task.id} task={task} today={today} names={names} progress={progress[task.id]} project={projectName(task.project_id)} />
               ))}
             </div>
           </section>
         ) : null,
       )}
 
-      {!waiting.length && !open.some((t) => t.due_date && t.due_date <= today) ? (
+      {!waiting.length && !toReview.length && !open.some((t) => t.due_date && t.due_date <= today) ? (
         <p className="text-sm text-ink-2">
           ยังไม่มีงานวันนี้ ลองหยิบจาก<Link href="/pool" className="font-semibold text-brand underline">กองกลาง</Link>
         </p>

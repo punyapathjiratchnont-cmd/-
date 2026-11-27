@@ -18,7 +18,7 @@ export default function PoolPage() {
 }
 
 async function Pool() {
-  const { user, projects, members, tasks, names } = await loadWork();
+  const { user, projects, members, tasks, names, progress } = await loadWork();
   if (!projects.length) return <NeedProject />;
   const today = todayKey();
   const pool = tasks.filter((t) => t.status === "pool").sort(compareWork);
@@ -33,6 +33,7 @@ async function Pool() {
             task={task}
             today={today}
             names={names}
+            progress={progress[task.id]}
             project={projects.find((p) => p.id === task.project_id)?.name}
             action={
               <ActionForm action={claimTask}>

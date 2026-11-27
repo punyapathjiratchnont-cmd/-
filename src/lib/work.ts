@@ -10,6 +10,7 @@ export type TeamTask = {
   description: string;
   status: Status;
   owner_id: string | null;
+  reviewer_id: string | null;
   assigned_by: string | null;
   created_by: string | null;
   due_date: string | null;
@@ -41,7 +42,7 @@ export const STATUS_TONE: Record<Status, { rail: string; text: string }> = {
   pending: { rail: "bg-attention", text: "text-pending" },
   todo: { rail: "bg-todo", text: "text-todo" },
   doing: { rail: "bg-brand", text: "text-brand" },
-  review: { rail: "bg-ink-2", text: "text-ink-2" },
+  review: { rail: "bg-review", text: "text-review" },
   done: { rail: "bg-done", text: "text-done" },
 };
 

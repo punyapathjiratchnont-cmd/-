@@ -27,9 +27,8 @@ before(async () => {
   ]));
   teamA = (await rows(alice, "select public.create_team('ทีม A') as id"))[0].id;
   teamB = (await rows(bob, "select public.create_team('ทีม B') as id"))[0].id;
-  await as(alice, "insert into public.team_invitations (team_id, email, invited_by) values ($1, 'amy@example.com', $2)", [teamA, alice]);
-  const [invite] = await rows(amy, "select * from public.my_invitations()");
-  await as(amy, "select public.accept_invitation($1)", [invite.id]);
+  const [link] = await rows(alice, "insert into public.team_invite_links (team_id, created_by) values ($1, $2) returning token", [teamA, alice]);
+  await as(amy, "select public.join_team($1)", [link.token]);
   projectA = (await rows(amy, "insert into public.projects (team_id, name) values ($1, 'เว็บ') returning id", [teamA]))[0].id;
   await as(bob, "insert into public.projects (team_id, name) values ($1, 'ลับของ B')", [teamB]);
 });
@@ -62,7 +61,7 @@ test("คนนอกทีมเขียนข้อมูลทีมอื�
   assert.equal(await affected(bob, "delete from public.team_members where team_id = $1", [teamA]), 0);
   assert.equal(await affected(bob, "delete from public.teams where id = $1", [teamA]), 0);
   await assert.rejects(
-    as(bob, "insert into public.team_invitations (team_id, email, invited_by) values ($1, 'bob@example.com', $2)", [teamA, bob]),
+    as(bob, "insert into public.team_invite_links (team_id, created_by) values ($1, $2)", [teamA, bob]),
     /row-level security/,
   );
 });
@@ -78,28 +77,10 @@ test("เพิ่มตัวเองเข้าทีมตรง ๆ หร
 });
 
 test("สมาชิกธรรมดาจัดการสมาชิกและทีมไม่ได้ แต่แก้โปรเจกต์ได้", async () => {
-  await assert.rejects(
-    as(amy, "insert into public.team_invitations (team_id, email, invited_by) values ($1, 'x@example.com', $2)", [teamA, amy]),
-    /row-level security/,
-  );
   assert.equal(await affected(amy, "update public.team_members set is_admin = true where user_id = $1", [amy]), 0);
   assert.equal(await affected(amy, "delete from public.team_members where user_id = $1", [alice]), 0);
   assert.equal(await affected(amy, "delete from public.teams where id = $1", [teamA]), 0);
   assert.equal(await affected(amy, "update public.projects set name = 'เว็บใหม่' where id = $1", [projectA]), 1);
-});
-
-test("คนอื่นกดรับคำเชิญแทนไม่ได้ และอีเมลที่ยังไม่ยืนยันก็รับไม่ได้", async () => {
-  const [{ id }] = await rows(
-    alice,
-    "insert into public.team_invitations (team_id, email, invited_by) values ($1, 'carol@example.com', $2) returning id",
-    [teamA, alice],
-  );
-  await assert.rejects(as(bob, "select public.accept_invitation($1)", [id]), /ไม่พบคำเชิญ/);
-  await db.query("update auth.users set email_confirmed_at = null where id = $1", [carol]);
-  assert.deepEqual(await rows(carol, "select * from public.my_invitations()"), []);
-  await assert.rejects(as(carol, "select public.accept_invitation($1)", [id]), /ไม่พบคำเชิญ/);
-  await db.query("update auth.users set email_confirmed_at = now() where id = $1", [carol]);
-  assert.equal((await rows(carol, "select * from public.my_invitations()")).length, 1);
 });
 
 test("ต้องเหลือผู้ดูแลอย่างน้อย 1 คน แต่โอนสิทธิ์ได้", async () => {
