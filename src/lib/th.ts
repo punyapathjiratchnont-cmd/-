@@ -385,7 +385,8 @@ export const NOTICE = {
 export const CARD = {
   brand: "DUCK",
   kind: "MEMBER ID",
-  private: "วันเกิด เพศ เบอร์ โรงเรียน และรูป เห็นได้เฉพาะคุณ เพื่อนในทีมเห็นแค่ชื่อ",
+  view: "ดูบัตร",
+  noCard: "ยังไม่ได้ทำบัตร",
   name: "ชื่อ–นามสกุล",
   nameEn: "NAME",
   birth: "วันเกิด",

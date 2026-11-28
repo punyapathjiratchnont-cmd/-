@@ -13,13 +13,14 @@ import {
   setProjectArchived,
 } from "@/app/teams/actions";
 import { CopyLink } from "@/components/copy-link";
+import { MemberCard, type CardDetails } from "@/components/member-card";
 import { Paper } from "@/components/paper";
 import { Avatar, groupClass, rowClass, sectionTitleClass } from "@/components/team-ui";
 import { ActionButton, ZForm } from "@/components/zform";
 import { requireProfile } from "@/lib/profile";
 import { AUTH_ENABLED } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
-import { ACTION, ERR, FIELD, PAGE, SECTION, TEXT } from "@/lib/th";
+import { ACTION, CARD, ERR, FIELD, PAGE, SECTION, TEXT } from "@/lib/th";
 
 export const metadata = { title: `${PAGE.teams.title} | Calender` };
 
@@ -64,6 +65,18 @@ async function Team({ params }: { params: PageProps<"/teams/[teamId]">["params"]
 
   const people = members.data as unknown as Member[];
   const isAdmin = people.some((m) => m.user_id === user.id && m.is_admin);
+
+  // บัตรสมาชิกของคนในทีม (RLS ให้อ่านได้เฉพาะคนทีมเดียวกัน) — ดึงไม่ได้ก็ยังจัดการทีมได้ตามปกติ
+  const cards = await supabase
+    .from("profile_details")
+    .select("user_id, birth_date, gender, phone, school, email, card_color")
+    .in("user_id", people.map((m) => m.user_id));
+  if (cards.error) console.error("member cards", cards.error);
+  const cardOf = new Map(((cards.data ?? []) as CardDetails[]).map((c) => [c.user_id, c]));
+  const signed = cardOf.size
+    ? await supabase.storage.from("id-photos").createSignedUrls([...cardOf.keys()].map((id) => `${id}/photo.jpg`), 3600)
+    : null;
+  const photoOf = new Map((signed?.data ?? []).filter((p) => p.signedUrl).map((p) => [p.path?.split("/")[0], p.signedUrl]));
   const head = await headers();
   const base = `${head.get("x-forwarded-proto") ?? "http"}://${head.get("host")}`;
   const day = (iso: string) => new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", timeZone: "Asia/Bangkok" }).format(new Date(iso));
@@ -102,6 +115,7 @@ async function Team({ params }: { params: PageProps<"/teams/[teamId]">["params"]
           {people.map((member) => {
             const me = member.user_id === user.id;
             const name = member.profiles?.display_name ?? TEXT.member;
+            const card = cardOf.get(member.user_id);
             return (
               <div key={member.id} className={`${rowClass} flex flex-wrap items-center gap-3`}>
                 <Avatar name={name} color={member.profiles?.avatar_color} />
@@ -128,6 +142,16 @@ async function Team({ params }: { params: PageProps<"/teams/[teamId]">["params"]
                     </ActionButton>
                   ) : null}
                 </div>
+                {card ? (
+                  <details className="w-full">
+                    <summary className="cursor-pointer text-[13px] font-semibold text-brand">{CARD.view}</summary>
+                    <div className="mt-2">
+                      <MemberCard name={name} card={card} photoUrl={photoOf.get(member.user_id) ?? undefined} />
+                    </div>
+                  </details>
+                ) : cards.error ? null : (
+                  <p className="w-full text-[13px] text-ink-3">{CARD.noCard}</p>
+                )}
               </div>
             );
           })}

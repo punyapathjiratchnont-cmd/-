@@ -1,10 +1,11 @@
-// บัตรสมาชิก: ข้อมูลส่วนตัวเห็นได้เฉพาะเจ้าของ แม้แต่เพื่อนร่วมทีมก็ไม่เห็น
+// บัตรสมาชิก: เพื่อนร่วมทีมอ่านได้ คนนอกทีมไม่เห็น แก้/ลบได้เฉพาะเจ้าของ
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { createTestDb, uid } from "./harness.mjs";
 
 const amy = uid(1);
 const ann = uid(2);
+const out = uid(3);
 let db, as, rows, affected;
 
 const save = (user, owner, phone = "0649314222", birth = "2005-05-05") =>
@@ -19,17 +20,20 @@ before(async () => {
   ({ db, as, rows, affected } = await createTestDb([
     [amy, "amy@example.com"],
     [ann, "ann@example.com"],
+    [out, "out@example.com"],
   ]));
   const [{ id }] = await rows(amy, "select public.create_team('A') as id");
   await db.query("insert into public.team_members (team_id, user_id) values ($1, $2)", [id, ann]);
 });
 after(() => db.close());
 
-test("เจ้าของบันทึกและอ่านได้ เพื่อนร่วมทีมอ่าน/แก้/ลบไม่ได้", async () => {
+test("เพื่อนร่วมทีมอ่านได้แต่แก้/ลบไม่ได้ คนนอกทีมไม่เห็น อีเมลมาจากบัญชีจริง", async () => {
   await save(amy, amy);
   await save(amy, amy, "0897654321");
   assert.equal((await rows(amy, "select phone from public.profile_details"))[0].phone, "0897654321");
-  assert.deepEqual(await rows(ann, "select * from public.profile_details"), []);
+  assert.equal((await rows(ann, "select email from public.profile_details"))[0].email, "amy@example.com");
+  assert.deepEqual(await rows(out, "select * from public.profile_details"), []);
+  await assert.rejects(as(amy, "update public.profile_details set email = 'fake@example.com'"), /permission denied/);
   assert.equal(await affected(ann, "update public.profile_details set school = 'x'"), 0);
   assert.equal(await affected(ann, "delete from public.profile_details"), 0);
   await assert.rejects(save(ann, amy), /row-level security/);
