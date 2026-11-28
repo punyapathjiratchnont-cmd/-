@@ -89,6 +89,8 @@ function Badge({ count }: { count: number }) {
 
 export function MainNav({ unread = 0 }: { unread?: number }) {
   const pathname = usePathname();
+  // หน้าทำบัตร: ยังไม่ให้ไปหน้าอื่นจนกว่าจะกรอกครบ
+  if (pathname === "/welcome") return null;
 
   return (
     <>

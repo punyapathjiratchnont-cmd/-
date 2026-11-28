@@ -1,57 +1,40 @@
--- รันไฟล์นี้ไฟล์เดียวใน Supabase SQL Editor (รวม 2 migration ที่ยังไม่ได้รัน)
---   20261128010000_attachments.sql + 20261128020000_attachment_history.sql
--- เขียนให้รันซ้ำได้ ไม่ error ถ้าบางส่วนเคยรันไปแล้ว
+-- บัตรสมาชิก: ข้อมูลส่วนตัวของผู้ใช้ (เห็นได้เฉพาะเจ้าของ ไม่ใช่เพื่อนร่วมทีม) และรูปใน Storage ส่วนตัว
+-- เขียนให้รันซ้ำได้
 
--- ---------------------------------------------------------------------------
--- ไฟล์แนบ: Storage bucket ส่วนตัว path "<task_id>/<ชื่อไฟล์>" สิทธิ์ตามสมาชิกทีมของงาน
--- ---------------------------------------------------------------------------
-create or replace function private.task_from_path(p_name text) returns uuid
-language plpgsql immutable set search_path = '' as $$
+create table if not exists public.profile_details (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references public.profiles (id) on delete cascade,
+  birth_date date not null check (birth_date between date '1900-01-01' and (now() at time zone 'Asia/Bangkok')::date),
+  gender text not null check (gender in ('male', 'female', 'other', 'unspecified')),
+  phone text not null check (phone ~ '^0[0-9]{8,9}$'),
+  school text not null check (char_length(btrim(school)) between 1 and 120),
+  photo_path text not null, -- บังคับมีรูป
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint profile_details_own_photo check (photo_path = user_id::text || '/photo.jpg')
+);
+
+revoke all on public.profile_details from anon, authenticated;
+grant select, insert (user_id, birth_date, gender, phone, school, photo_path, updated_at),
+  update (user_id, birth_date, gender, phone, school, photo_path, updated_at), delete
+  on public.profile_details to authenticated;
+alter table public.profile_details enable row level security;
+drop policy if exists profile_details_own on public.profile_details;
+create policy profile_details_own on public.profile_details for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+-- รูปบัตร: bucket ส่วนตัว path "<user_id>/photo.jpg" เจ้าของเท่านั้น (มีเฉพาะบน Supabase จริง)
+do $$
 begin
-  return split_part(p_name, '/', 1)::uuid;
-exception when others then
-  return null;
-end;
-$$;
-
-create or replace function private.can_access_attachment(p_name text) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select private.can_access_task(private.task_from_path(p_name));
-$$;
-
-revoke execute on function private.task_from_path(text), private.can_access_attachment(text) from public;
-grant execute on function private.task_from_path(text), private.can_access_attachment(text) to authenticated;
-
-insert into storage.buckets (id, name, public, file_size_limit)
-values ('attachments', 'attachments', false, 10485760)
-on conflict (id) do nothing;
-
-drop policy if exists attachments_select on storage.objects;
-drop policy if exists attachments_insert on storage.objects;
-drop policy if exists attachments_delete on storage.objects;
-create policy attachments_select on storage.objects for select to authenticated
-  using (bucket_id = 'attachments' and private.can_access_attachment(name));
-create policy attachments_insert on storage.objects for insert to authenticated
-  with check (bucket_id = 'attachments' and private.can_access_attachment(name));
-create policy attachments_delete on storage.objects for delete to authenticated
-  using (bucket_id = 'attachments' and private.can_access_attachment(name));
-
--- ---------------------------------------------------------------------------
--- ประวัติงาน: บันทึกการแนบ/ลบไฟล์
--- ---------------------------------------------------------------------------
-create or replace function public.log_attachment(p_task_id uuid, p_added boolean, p_name text) returns void
-language plpgsql security definer set search_path = '' as $$
-begin
-  if not private.can_access_task(p_task_id) then
-    raise exception 'ไม่พบงาน' using errcode = 'insufficient_privilege';
+  if exists (select 1 from pg_namespace where nspname = 'storage') then
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values ('id-photos', 'id-photos', false, 2097152, array['image/jpeg'])
+    on conflict (id) do nothing;
+    execute 'drop policy if exists id_photos_own on storage.objects';
+    execute $p$create policy id_photos_own on storage.objects for all to authenticated
+      using (bucket_id = 'id-photos' and split_part(name, '/', 1) = (select auth.uid())::text)
+      with check (bucket_id = 'id-photos' and name = (select auth.uid())::text || '/photo.jpg')$p$;
   end if;
-  insert into public.task_events (task_id, actor_id, type, note)
-  values (p_task_id, auth.uid(), case when p_added then 'file_added' else 'file_removed' end, left(btrim(p_name), 200));
-end;
-$$;
+end $$;
 
-revoke execute on function public.log_attachment(uuid, boolean, text) from public, anon;
-grant execute on function public.log_attachment(uuid, boolean, text) to authenticated;
-
--- ให้หน้าเว็บเห็นฟังก์ชันใหม่ทันที
 notify pgrst, 'reload schema';

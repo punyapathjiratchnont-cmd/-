@@ -46,6 +46,8 @@ export function useAction(action: ServerAction, { optimistic, success, onDone }:
       return { snapshot };
     },
     onError: (error, values, ctx) => {
+      // action สั่งเปลี่ยนหน้า (redirect) = สำเร็จ ตัว router พาไปเอง ไม่ใช่ข้อผิดพลาด
+      if (String((error as { digest?: unknown }).digest ?? "").startsWith("NEXT_REDIRECT")) return;
       ctx?.snapshot.forEach(([key, data]) => qc.setQueryData(key, data));
       showToast({
         text: error instanceof TypeError ? MSG.networkError : error.message,

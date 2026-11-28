@@ -82,11 +82,13 @@ function QuackBurst({
   );
 }
 
-/** เจ้าเป็ดโผล่จากขอบล่างของการ์ดแรก — ขยับตามปุ่มที่ชี้ กะพริบตา และจิ้มให้ร้องก้าบได้ */
+/** เจ้าเป็ดโผล่จากขอบล่าง — ขยับตามปุ่มที่ชี้ กะพริบตา และจิ้มให้ร้องก้าบได้ */
 function PeekingDuck({
   hoverBtn,
+  className = "",
 }: {
   hoverBtn: "signup" | "login" | null;
+  className?: string;
 }) {
   const { quackCount, quacking, quackText, triggerQuack } = useDuckQuack();
   const eyeShiftX = hoverBtn === "signup" ? -3 : hoverBtn === "login" ? 3 : 0;
@@ -100,7 +102,7 @@ function PeekingDuck({
       title="ลองจิ้มเจ้าเป็ดดูสิ!"
       className={`duck-peek-in group relative block w-full cursor-pointer border-0 bg-transparent p-0 outline-none transition-transform duration-300 ${
         hoverBtn ? "-translate-y-2.5 scale-[1.03]" : "hover:-translate-y-1.5"
-      }`}
+      } ${className}`}
     >
       <QuackBurst quackCount={quackCount} quacking={quacking} quackText={quackText} />
       <svg
@@ -124,7 +126,6 @@ function PeekingDuck({
           stroke="#EFE5CE"
           strokeWidth="3"
         />
-        {/* แก้มชมพูขึ้นตอนชี้ปุ่มหรือจิ้มเป็ด */}
         <ellipse
           cx="95"
           cy="114"
@@ -143,7 +144,6 @@ function PeekingDuck({
           className="transition-opacity duration-300"
           opacity={hoverBtn || quacking ? 0.6 : 0.25}
         />
-        {/* ตาเป็ดกะพริบได้ + เหลือบมองตามปุ่ม */}
         <g
           style={{ transform: `translate(${eyeShiftX}px, ${eyeShiftY}px)` }}
           className="transition-transform duration-300"
@@ -157,7 +157,6 @@ function PeekingDuck({
             <circle cx="233" cy="85" r="3.5" fill="#FFFFFF" opacity="0.9" />
           </g>
         </g>
-        {/* เงาใต้ปาก + ปากเป็ดขยับตอนร้องก้าบ */}
         <ellipse cx="180" cy="134" rx="50" ry="17" fill="#E0E1E6" />
         <g className={quacking ? "duck-beak-quack" : ""}>
           <ellipse cx="180" cy="126" rx="58" ry="20" fill="#D97A22" />
@@ -168,8 +167,14 @@ function PeekingDuck({
   );
 }
 
-/** หน้าเจ้าเป็ดสดใสมีแก้มแดง + ประกายวิ้ง (สำหรับการ์ดสมัครสมาชิก โทนเหลืองทอง) */
-function SignUpDuckHeader({ lookingDown }: { lookingDown: boolean }) {
+/** หน้าเจ้าเป็ดสดใสมีแก้มแดง + ประกายวิ้ง (สำหรับ Sign Up โทนเหลืองทอง) */
+function SignUpDuckHeader({
+  lookingDown,
+  sizeClass = "w-[240px]",
+}: {
+  lookingDown: boolean;
+  sizeClass?: string;
+}) {
   const { quackCount, quacking, quackText, triggerQuack } = useDuckQuack();
 
   return (
@@ -184,7 +189,7 @@ function SignUpDuckHeader({ lookingDown }: { lookingDown: boolean }) {
       <svg
         key={quacking ? `su-${quackCount}` : "su-idle"}
         viewBox="0 0 280 154"
-        className={`pointer-events-none mx-auto block w-[240px] select-none ${
+        className={`pointer-events-none mx-auto block select-none ${sizeClass} ${
           quacking ? "duck-squish" : "duck-bob"
         }`}
         aria-hidden="true"
@@ -221,7 +226,6 @@ function SignUpDuckHeader({ lookingDown }: { lookingDown: boolean }) {
           className="transition-opacity duration-300"
           opacity={lookingDown || quacking ? 0.8 : 0.5}
         />
-        {/* ตาเป็ดกะพริบ + เหลือบมองลงตอนพิมพ์ */}
         <g
           style={{ transform: `translateY(${lookingDown ? 4 : 0}px)` }}
           className="transition-transform duration-300"
@@ -245,8 +249,14 @@ function SignUpDuckHeader({ lookingDown }: { lookingDown: boolean }) {
   );
 }
 
-/** หน้าเจ้าเป็ดกลางคืนสุดคูล (สำหรับการ์ดเข้าสู่ระบบ โทนกรมท่าเข้ม) */
-function LogInDuckHeader({ lookingDown }: { lookingDown: boolean }) {
+/** หน้าเจ้าเป็ดกลางคืนสุดคูล (สำหรับ Log In โทนกรมท่าเข้ม) */
+function LogInDuckHeader({
+  lookingDown,
+  sizeClass = "w-[240px]",
+}: {
+  lookingDown: boolean;
+  sizeClass?: string;
+}) {
   const { quackCount, quacking, quackText, triggerQuack } = useDuckQuack();
 
   return (
@@ -261,7 +271,7 @@ function LogInDuckHeader({ lookingDown }: { lookingDown: boolean }) {
       <svg
         key={quacking ? `li-${quackCount}` : "li-idle"}
         viewBox="0 0 280 156"
-        className={`pointer-events-none mx-auto block w-[240px] select-none ${
+        className={`pointer-events-none mx-auto block select-none ${sizeClass} ${
           quacking ? "duck-squish" : "duck-bob"
         }`}
         aria-hidden="true"
@@ -338,270 +348,613 @@ export function LoginForm({
   const [state, action, pending] = useActionState<FormState, FormData>(signInWithEmail, {});
   const displayError = state.error ?? initialError;
 
-  // 1) หน้าเลือกก่อน: สมัครสมาชิก (Sign Up) หรือ เข้าสู่ระบบ (Log In)
-  if (step === "choice") {
-    return (
-      <section
-        key="choice"
-        aria-label="เลือกวิธีเข้าใช้งาน"
-        className="duck-card-enter relative flex w-full max-w-[360px] flex-col overflow-hidden rounded-[36px] border border-[#EDE3CB] bg-[#FCF8ED] shadow-[0_24px_60px_-15px_rgba(18,23,46,0.22)]"
-      >
-        {/* วงกลมลอยเบาๆ ด้านบน (ให้ section ด้านนอกเป็นตัวตัดขอบ จะไม่กินขอบล่างวงกลม) */}
-        <div className="relative h-[132px] w-full" aria-hidden="true">
-          <div className="duck-blob-1 absolute -left-10 -top-12 size-[168px] rounded-full bg-[#F6C344]" />
-          <div className="duck-blob-2 absolute left-[156px] top-[26px] size-[66px] rounded-full bg-[#12172E]" />
-          <div className="duck-blob-3 absolute -right-10 top-[24px] size-[116px] rounded-full bg-[#8BA4F9]" />
-        </div>
-
-        <div className="flex flex-col px-7 pb-3 pt-4">
-          <h1 className="duck-stagger-1 text-[30px] font-bold leading-[1.18] tracking-tight text-[#12172E]">
-            มาเคลียร์งาน
-            <br />
-            กันเถอะ!
-          </h1>
-          <p className="duck-stagger-2 mt-2.5 text-[13.5px] leading-relaxed text-[#625E53]">
-            บอกลาการผัดวันประกันพรุ่ง
-            <br />
-            จัดการงานทีมให้สนุกและลื่นไหลไปกับเจ้าเป็ด
-          </p>
-
-          <div className="duck-stagger-3 mt-7 flex flex-col gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setHoverBtn(null);
-                setStep("signup");
-              }}
-              onMouseEnter={() => setHoverBtn("signup")}
-              onMouseLeave={() => setHoverBtn(null)}
-              className="duck-btn-shine flex h-12 w-full cursor-pointer items-center justify-center rounded-2xl bg-[#12172E] text-[15px] font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1D2445] hover:shadow-md active:scale-[0.97]"
-            >
-              สมัครสมาชิก (Sign Up)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setHoverBtn(null);
-                setStep("login");
-              }}
-              onMouseEnter={() => setHoverBtn("login")}
-              onMouseLeave={() => setHoverBtn(null)}
-              className="flex h-12 w-full cursor-pointer items-center justify-center rounded-2xl border-2 border-[#E5AE32] bg-white/85 text-[15px] font-semibold text-[#B96A12] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FFF5D9] hover:shadow-sm active:scale-[0.97]"
-            >
-              เข้าสู่ระบบ (Log In)
-            </button>
+  // =========================================================================
+  // 1) MOBILE VIEW (< md): เต็มจอโทรศัพท์ 100% ไม่มีขอบเหลือรอบการ์ด
+  // =========================================================================
+  const mobileView = (
+    <div className="flex min-h-dvh w-full flex-col md:hidden">
+      {step === "choice" ? (
+        <section
+          key="m-choice"
+          aria-label="เลือกวิธีเข้าใช้งาน"
+          className="duck-card-enter relative flex min-h-dvh w-full flex-col justify-between overflow-hidden bg-[#FCF8ED]"
+        >
+          {/* วงกลมตกแต่งด้านบน */}
+          <div className="relative h-[156px] w-full shrink-0" aria-hidden="true">
+            <div className="duck-blob-1 absolute -left-10 -top-12 size-[196px] rounded-full bg-[#F6C344]" />
+            <div className="duck-blob-2 absolute left-[46%] top-[30px] size-[72px] rounded-full bg-[#12172E]" />
+            <div className="duck-blob-3 absolute -right-10 top-[24px] size-[132px] rounded-full bg-[#8BA4F9]" />
           </div>
-        </div>
 
-        <div className="mt-4">
-          <PeekingDuck hoverBtn={hoverBtn} />
-        </div>
-      </section>
-    );
-  }
+          {/* เนื้อหากลางจอ */}
+          <div className="relative z-10 flex flex-1 flex-col justify-center px-7 py-4">
+            <h1 className="duck-stagger-1 text-[34px] font-bold leading-[1.16] tracking-tight text-[#12172E]">
+              มาเคลียร์งาน
+              <br />
+              กันเถอะ!
+            </h1>
+            <p className="duck-stagger-2 mt-3 text-[15px] leading-relaxed text-[#625E53]">
+              บอกลาการผัดวันประกันพรุ่ง
+              <br />
+              จัดการงานทีมให้สนุกและลื่นไหลไปกับเจ้าเป็ด
+            </p>
 
-  // 2) หน้าสมัครสมาชิก (Sign Up): โทนเหลืองทองสดใส สนุก มีช่องกรอกชื่อ + อีเมล
-  if (step === "signup") {
-    return (
-      <section
-        key="signup"
-        aria-label="สมัครสมาชิก"
-        className="duck-card-enter relative flex w-full max-w-[360px] flex-col overflow-hidden rounded-[36px] bg-[#F7C948] px-7 pb-7 pt-5 text-[#12172E] shadow-[0_24px_60px_-15px_rgba(18,23,46,0.25)]"
+            <div className="duck-stagger-3 mt-8 flex flex-col gap-3.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setHoverBtn(null);
+                  setStep("signup");
+                }}
+                onMouseEnter={() => setHoverBtn("signup")}
+                onMouseLeave={() => setHoverBtn(null)}
+                className="duck-btn-shine flex h-[54px] w-full cursor-pointer items-center justify-center rounded-2xl bg-[#12172E] text-[16px] font-semibold text-white shadow-sm transition-all duration-200 active:scale-[0.97]"
+              >
+                สมัครสมาชิก (Sign Up)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHoverBtn(null);
+                  setStep("login");
+                }}
+                onMouseEnter={() => setHoverBtn("login")}
+                onMouseLeave={() => setHoverBtn(null)}
+                className="flex h-[54px] w-full cursor-pointer items-center justify-center rounded-2xl border-2 border-[#E5AE32] bg-white/85 text-[16px] font-semibold text-[#B96A12] transition-all duration-200 active:scale-[0.97]"
+              >
+                เข้าสู่ระบบ (Log In)
+              </button>
+            </div>
+          </div>
+
+          {/* เจ้าเป็ดโผล่จากขอบล่างเต็มจอ */}
+          <div className="mt-auto shrink-0">
+            <PeekingDuck hoverBtn={hoverBtn} />
+          </div>
+        </section>
+      ) : step === "signup" ? (
+        <section
+          key="m-signup"
+          aria-label="สมัครสมาชิก"
+          className="duck-card-enter relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#F7C948] px-7 pb-10 pt-7 text-[#12172E]"
+        >
+          <div className="mb-2 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setStep("choice")}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#E5B32E]/80 px-3.5 py-1.5 text-[13px] font-semibold text-[#473306]"
+            >
+              ← กลับ
+            </button>
+            <span className="rounded-full bg-[#FFFBF2]/85 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#B96A12]">
+              Sign Up
+            </span>
+          </div>
+
+          <div className="my-auto flex flex-col">
+            <SignUpDuckHeader lookingDown={lookingDown} sizeClass="w-[250px]" />
+
+            <h1 className="duck-stagger-1 mt-4 text-center text-[28px] font-bold tracking-tight text-[#12172E]">
+              พร้อมโฟกัสหรือยัง?
+            </h1>
+            <p className="duck-stagger-1 mt-1 text-center text-[13.5px] text-[#5C4107]">
+              สร้างบัญชีใหม่เพื่อเริ่มจัดการงานกับทีม
+            </p>
+
+            {displayError ? (
+              <p role="alert" className="mt-3 rounded-xl bg-white/85 px-3.5 py-2.5 text-center text-[13px] font-semibold text-[#C62828]">
+                {displayError}
+              </p>
+            ) : null}
+
+            {state.message ? (
+              <p role="status" className="mt-3 rounded-xl bg-white/90 px-3.5 py-2.5 text-center text-[13px] font-semibold text-[#1B5E20]">
+                {state.message}
+              </p>
+            ) : null}
+
+            <form action={action} className="duck-stagger-2 mt-5 flex flex-col gap-3">
+              <input type="hidden" name="callbackUrl" value={callbackUrl} />
+              <input
+                type="text"
+                name="name"
+                placeholder="ชื่อของคุณ"
+                autoComplete="name"
+                aria-label="ชื่อของคุณ"
+                onFocus={() => setLookingDown(true)}
+                onBlur={() => setLookingDown(false)}
+                className="h-12 w-full rounded-xl bg-[#E4B22D]/75 px-4 text-[15px] font-medium text-[#12172E] placeholder:text-[#6B4E0B]/80 outline-none ring-2 ring-transparent transition focus:bg-[#FFFBF2] focus:ring-[#D97A22]"
+              />
+              <input
+                type="email"
+                name="email"
+                required
+                placeholder="อีเมลของคุณ"
+                autoComplete="email"
+                aria-label="อีเมลของคุณ"
+                onFocus={() => setLookingDown(true)}
+                onBlur={() => setLookingDown(false)}
+                className="h-12 w-full rounded-xl bg-[#E4B22D]/75 px-4 text-[15px] font-medium text-[#12172E] placeholder:text-[#6B4E0B]/80 outline-none ring-2 ring-transparent transition focus:bg-[#FFFBF2] focus:ring-[#D97A22]"
+              />
+              <button
+                type="submit"
+                disabled={pending}
+                className="duck-btn-shine mt-1 flex h-[52px] w-full cursor-pointer items-center justify-center rounded-xl bg-[#C96B14] text-[15.5px] font-bold text-white shadow-sm transition active:scale-[0.97] disabled:opacity-60"
+              >
+                {pending ? "กำลังส่งลิงก์…" : "เริ่มลุยเลย! (ส่งลิงก์สมัคร)"}
+              </button>
+            </form>
+
+            <form action={signInWithGoogle} className="duck-stagger-3 mt-3 flex flex-col">
+              <input type="hidden" name="callbackUrl" value={callbackUrl} />
+              <button
+                type="submit"
+                className="duck-btn-shine flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#EE5A4F] text-[15px] font-semibold text-white shadow-sm transition active:scale-[0.97]"
+              >
+                <GoogleIcon />
+                สมัครด้วย Google
+              </button>
+            </form>
+
+            <p className="duck-stagger-3 mt-5 text-center text-[13.5px] text-[#5C4107]">
+              มีบัญชีอยู่แล้ว?{" "}
+              <button
+                type="button"
+                onClick={() => setStep("login")}
+                className="cursor-pointer font-bold text-[#12172E] underline underline-offset-2"
+              >
+                เข้าสู่ระบบ
+              </button>
+            </p>
+          </div>
+        </section>
+      ) : (
+        <section
+          key="m-login"
+          aria-label="เข้าสู่ระบบ"
+          className="duck-card-enter relative flex min-h-dvh w-full flex-col overflow-hidden bg-[#141A33] px-7 pb-10 pt-7 text-[#FFFBF2]"
+        >
+          <div className="mb-2 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setStep("choice")}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/10 px-3.5 py-1.5 text-[13px] font-semibold text-[#D6DDF5]"
+            >
+              ← กลับ
+            </button>
+            <span className="rounded-full bg-[#F7C948]/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#F7C948]">
+              Log In
+            </span>
+          </div>
+
+          <div className="my-auto flex flex-col">
+            <LogInDuckHeader lookingDown={lookingDown} sizeClass="w-[250px]" />
+
+            <h1 className="duck-stagger-1 mt-4 text-center text-[28px] font-bold tracking-tight text-[#FFFBF2]">
+              ยินดีต้อนรับกลับมา!
+            </h1>
+            <p className="duck-stagger-1 mt-1 text-center text-[13.5px] text-[#A9B4D8]">
+              เข้าสู่ระบบด้วยอีเมลหรือบัญชี Google ของคุณ
+            </p>
+
+            {displayError ? (
+              <p role="alert" className="mt-3 rounded-xl bg-[#EF5350]/20 px-3.5 py-2.5 text-center text-[13px] font-semibold text-[#FFCDD2]">
+                {displayError}
+              </p>
+            ) : null}
+
+            {state.message ? (
+              <p role="status" className="mt-3 rounded-xl bg-[#66BB6A]/20 px-3.5 py-2.5 text-center text-[13px] font-semibold text-[#C8E6C9]">
+                {state.message}
+              </p>
+            ) : null}
+
+            <form action={signInWithGoogle} className="duck-stagger-2 mt-6 flex flex-col">
+              <input type="hidden" name="callbackUrl" value={callbackUrl} />
+              <button
+                type="submit"
+                className="duck-btn-shine flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-[#FFFBF2] text-[15px] font-bold text-[#141A33] shadow-sm transition active:scale-[0.97]"
+              >
+                <GoogleIcon colorful />
+                เข้าสู่ระบบด้วย Google
+              </button>
+            </form>
+
+            <div className="duck-stagger-2 my-4 flex items-center gap-3 text-[12px] text-[#7E8BB3]">
+              <span className="h-px flex-1 bg-white/15" />
+              <span>หรือใช้อีเมล</span>
+              <span className="h-px flex-1 bg-white/15" />
+            </div>
+
+            <form action={action} className="duck-stagger-3 flex flex-col gap-3">
+              <input type="hidden" name="callbackUrl" value={callbackUrl} />
+              <input
+                type="email"
+                name="email"
+                required
+                placeholder="อีเมลของคุณ"
+                autoComplete="email"
+                aria-label="อีเมลของคุณ"
+                onFocus={() => setLookingDown(true)}
+                onBlur={() => setLookingDown(false)}
+                className="h-12 w-full rounded-xl border border-white/15 bg-white/10 px-4 text-[15px] font-medium text-white placeholder:text-[#98A4CC] outline-none transition focus:border-[#F7C948] focus:bg-white/15"
+              />
+              <button
+                type="submit"
+                disabled={pending}
+                className="duck-btn-shine flex h-[52px] w-full cursor-pointer items-center justify-center rounded-xl bg-[#F7C948] text-[15.5px] font-bold text-[#141A33] shadow-sm transition active:scale-[0.97] disabled:opacity-60"
+              >
+                {pending ? "กำลังส่งลิงก์…" : "ส่งลิงก์เข้าสู่ระบบ"}
+              </button>
+            </form>
+
+            <p className="duck-stagger-3 mt-5 text-center text-[13.5px] text-[#A9B4D8]">
+              ยังไม่มีบัญชี?{" "}
+              <button
+                type="button"
+                onClick={() => setStep("signup")}
+                className="cursor-pointer font-bold text-[#F7C948] underline underline-offset-2"
+              >
+                สมัครสมาชิก
+              </button>
+            </p>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+
+  // =========================================================================
+  // 2) DESKTOP VIEW (md+): เลย์เอาต์คอมพิวเตอร์แบบ Split-Screen เต็มจอ
+  //    ฝั่งซ้าย: แดชบอร์ดโชว์เจ้าเป็ดขนาดใหญ่ + เปลี่ยนธีมสีตามหน้า Choice / Sign Up / Log In
+  //    ฝั่งขวา: แผงโต้ตอบสำหรับเลือก / สมัครสมาชิก / เข้าสู่ระบบ
+  // =========================================================================
+  const desktopLeftBg =
+    step === "signup"
+      ? "bg-[#F7C948] text-[#12172E]"
+      : step === "login"
+        ? "bg-[#141A33] text-[#FFFBF2]"
+        : "bg-[#FCF8ED] text-[#12172E]";
+
+  const desktopRightBg =
+    step === "login" ? "bg-[#F7F5EE]" : "bg-[#FFFFFF]";
+
+  const desktopView = (
+    <div className="hidden min-h-dvh w-full md:grid md:grid-cols-12">
+      {/* ฝั่งซ้าย: พื้นที่โชว์เจ้าเป็ดและเอกลักษณ์ของแต่ละหน้า */}
+      <aside
+        className={`relative flex flex-col justify-between overflow-hidden transition-colors duration-500 md:col-span-6 lg:col-span-7 ${desktopLeftBg}`}
       >
-        <div className="mb-1 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => setStep("choice")}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#E5B32E]/75 px-3 py-1 text-[12px] font-semibold text-[#473306] transition hover:-translate-x-0.5 hover:bg-[#DBA620]"
+        {/* วงกลมตกแต่งลอยได้บนจอคอม */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          {step === "choice" ? (
+            <>
+              <div className="duck-blob-1 absolute -left-16 -top-16 size-[240px] rounded-full bg-[#F6C344]" />
+              <div className="duck-blob-2 absolute left-[46%] top-[44px] size-[88px] rounded-full bg-[#12172E]" />
+              <div className="duck-blob-3 absolute -right-14 top-[72px] size-[170px] rounded-full bg-[#8BA4F9]" />
+            </>
+          ) : step === "signup" ? (
+            <>
+              <div className="duck-blob-1 absolute -left-20 -top-20 size-[260px] rounded-full bg-[#FFFBF2]/35" />
+              <div className="duck-blob-3 absolute -bottom-24 -right-16 size-[280px] rounded-full bg-[#D97A22]/20" />
+            </>
+          ) : (
+            <>
+              <div className="duck-blob-1 absolute -left-20 -top-20 size-[260px] rounded-full bg-[#8BA4F9]/12" />
+              <div className="duck-blob-3 absolute -bottom-24 -right-16 size-[280px] rounded-full bg-[#F7C948]/12" />
+            </>
+          )}
+        </div>
+
+        {/* ป้ายสถานะด้านบนซ้าย */}
+        <div className="relative z-10 flex items-center justify-between px-10 pt-9">
+          <span
+            className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[12px] font-bold tracking-wide ${
+              step === "login"
+                ? "bg-white/10 text-[#F7C948]"
+                : step === "signup"
+                  ? "bg-[#FFFBF2]/80 text-[#B96A12]"
+                  : "bg-[#12172E] text-[#FFFBF2]"
+            }`}
           >
-            ← กลับ
-          </button>
-          <span className="rounded-full bg-[#FFFBF2]/85 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#B96A12] shadow-xs">
-            Sign Up
+            🐥 Calender Team
+          </span>
+          <span
+            className={`text-[12px] font-medium ${
+              step === "login" ? "text-[#98A4CC]" : "text-[#625E53]"
+            }`}
+          >
+            ลองจิ้มเจ้าเป็ดดูสิ!
           </span>
         </div>
 
-        <SignUpDuckHeader lookingDown={lookingDown} />
+        {/* เนื้อหาหลัก + เจ้าเป็ดฝั่งซ้าย */}
+        {step === "choice" ? (
+          <>
+            <div key="d-left-choice" className="duck-card-enter relative z-10 mx-auto max-w-md px-10 pt-6 text-center">
+              <h2 className="text-[40px] font-bold leading-[1.15] tracking-tight text-[#12172E] lg:text-[46px]">
+                มาเคลียร์งาน
+                <br />
+                กับทีมกันเถอะ!
+              </h2>
+              <p className="mt-4 text-[15px] leading-relaxed text-[#5E5A4F]">
+                บอกลาการผัดวันประกันพรุ่ง สั่งงาน ตอบรับ และอัปเดตงานรายวันได้ในที่เดียวแบบทุกคนเท่ากัน
+              </p>
+              <div className="mt-6 flex flex-wrap justify-center gap-2 text-[12.5px] font-semibold text-[#12172E]">
+                <span className="rounded-full bg-white/85 px-3.5 py-1.5 shadow-xs">🤝 ทุกคนเท่ากัน</span>
+                <span className="rounded-full bg-white/85 px-3.5 py-1.5 shadow-xs">⚡ Daily Update ≤ 1 นาที</span>
+                <span className="rounded-full bg-white/85 px-3.5 py-1.5 shadow-xs">💛 เตือนอย่างสุภาพ</span>
+              </div>
+            </div>
+            <div className="relative z-10 mx-auto mt-auto w-full max-w-[460px]">
+              <PeekingDuck hoverBtn={hoverBtn} />
+            </div>
+          </>
+        ) : step === "signup" ? (
+          <div key="d-left-signup" className="duck-card-enter relative z-10 my-auto flex flex-col items-center px-10 text-center">
+            <SignUpDuckHeader lookingDown={lookingDown} sizeClass="w-[320px] lg:w-[360px]" />
+            <h2 className="mt-5 text-[36px] font-bold leading-tight tracking-tight text-[#12172E] lg:text-[42px]">
+              พร้อมโฟกัสหรือยัง?
+            </h2>
+            <p className="mt-2.5 max-w-sm text-[15px] text-[#5C4107]">
+              สมัครบัญชีใหม่ในไม่กี่วินาที แล้วเริ่มชวนเพื่อนร่วมทีมมาลุยงานไปด้วยกัน
+            </p>
+          </div>
+        ) : (
+          <div key="d-left-login" className="duck-card-enter relative z-10 my-auto flex flex-col items-center px-10 text-center">
+            <LogInDuckHeader lookingDown={lookingDown} sizeClass="w-[320px] lg:w-[360px]" />
+            <h2 className="mt-5 text-[36px] font-bold leading-tight tracking-tight text-[#FFFBF2] lg:text-[42px]">
+              ยินดีต้อนรับกลับมา!
+            </h2>
+            <p className="mt-2.5 max-w-sm text-[15px] text-[#A9B4D8]">
+              เจ้าเป็ดเก็บงานทั้งหมด ปฏิทิน และอัปเดตของทีมไว้รอคุณเรียบร้อยแล้ว
+            </p>
+          </div>
+        )}
 
-        <h1 className="duck-stagger-1 mt-3 text-center text-[25px] font-bold tracking-tight text-[#12172E]">
-          พร้อมโฟกัสหรือยัง?
-        </h1>
-        <p className="duck-stagger-1 mt-1 text-center text-[12.5px] text-[#5C4107]">
-          สร้างบัญชีใหม่เพื่อเริ่มจัดการงานกับทีม
-        </p>
+        <div className="relative z-10 h-6 shrink-0" />
+      </aside>
 
-        {displayError ? (
-          <p
-            role="alert"
-            className="mt-3 rounded-xl bg-white/85 px-3.5 py-2 text-center text-[12.5px] font-semibold text-[#C62828]"
-          >
-            {displayError}
-          </p>
-        ) : null}
+      {/* ฝั่งขวา: แผงเลือก / ฟอร์มสำหรับจอคอมพิวเตอร์ */}
+      <section
+        className={`relative flex flex-col justify-center px-10 py-12 transition-colors duration-500 md:col-span-6 lg:col-span-5 lg:px-14 ${desktopRightBg}`}
+      >
+        <div className="mx-auto w-full max-w-[400px]">
+          {step === "choice" ? (
+            <div key="d-right-choice" className="duck-card-enter flex flex-col">
+              <span className="inline-flex w-fit rounded-full bg-[#FCF8ED] px-3 py-1 text-[12px] font-bold text-[#B96A12] ring-1 ring-[#EFE2BE]">
+                เริ่มต้นใช้งาน
+              </span>
+              <h1 className="duck-stagger-1 mt-4 text-[32px] font-bold tracking-tight text-[#12172E]">
+                เลือกวิธีเข้าใช้งาน
+              </h1>
+              <p className="duck-stagger-2 mt-2 text-[14.5px] leading-relaxed text-[#625E53]">
+                คุณมีบัญชีอยู่แล้ว หรืออยากสร้างบัญชีใหม่เพื่อเริ่มใช้งานกับทีม?
+              </p>
 
-        {state.message ? (
-          <p
-            role="status"
-            className="mt-3 rounded-xl bg-white/90 px-3.5 py-2.5 text-center text-[12.5px] font-semibold text-[#1B5E20]"
-          >
-            {state.message}
-          </p>
-        ) : null}
+              <div className="duck-stagger-3 mt-8 flex flex-col gap-3.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHoverBtn(null);
+                    setStep("signup");
+                  }}
+                  onMouseEnter={() => setHoverBtn("signup")}
+                  onMouseLeave={() => setHoverBtn(null)}
+                  className="duck-btn-shine flex h-[54px] w-full cursor-pointer items-center justify-between rounded-2xl bg-[#12172E] px-6 text-[15.5px] font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1D2445] hover:shadow-md active:scale-[0.98]"
+                >
+                  <span>สมัครสมาชิกใหม่ (Sign Up)</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHoverBtn(null);
+                    setStep("login");
+                  }}
+                  onMouseEnter={() => setHoverBtn("login")}
+                  onMouseLeave={() => setHoverBtn(null)}
+                  className="flex h-[54px] w-full cursor-pointer items-center justify-between rounded-2xl border-2 border-[#E5AE32] bg-[#FFFDF7] px-6 text-[15.5px] font-semibold text-[#B96A12] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FFF5D9] hover:shadow-sm active:scale-[0.98]"
+                >
+                  <span>เข้าสู่ระบบเดิม (Log In)</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </div>
+          ) : step === "signup" ? (
+            <div key="d-right-signup" className="duck-card-enter flex flex-col">
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setStep("choice")}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#FCF8ED] px-3.5 py-1.5 text-[12.5px] font-semibold text-[#6B4E0B] ring-1 ring-[#EDE1BF] transition hover:-translate-x-0.5 hover:bg-[#FFF2CC]"
+                >
+                  ← กลับ
+                </button>
+                <span className="rounded-full bg-[#FFF5D6] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#B96A12]">
+                  Sign Up
+                </span>
+              </div>
 
-        <form action={action} className="duck-stagger-2 mt-4 flex flex-col gap-2.5">
-          <input type="hidden" name="callbackUrl" value={callbackUrl} />
-          <input
-            type="text"
-            name="name"
-            placeholder="ชื่อของคุณ"
-            autoComplete="name"
-            aria-label="ชื่อของคุณ"
-            onFocus={() => setLookingDown(true)}
-            onBlur={() => setLookingDown(false)}
-            className="h-11 w-full rounded-xl bg-[#E4B22D]/75 px-4 text-[14px] font-medium text-[#12172E] placeholder:text-[#6B4E0B]/80 outline-none ring-2 ring-transparent transition-all duration-200 focus:scale-[1.01] focus:bg-[#FFFBF2] focus:ring-[#D97A22]"
-          />
-          <input
-            type="email"
-            name="email"
-            required
-            placeholder="อีเมลของคุณ"
-            autoComplete="email"
-            aria-label="อีเมลของคุณ"
-            onFocus={() => setLookingDown(true)}
-            onBlur={() => setLookingDown(false)}
-            className="h-11 w-full rounded-xl bg-[#E4B22D]/75 px-4 text-[14px] font-medium text-[#12172E] placeholder:text-[#6B4E0B]/80 outline-none ring-2 ring-transparent transition-all duration-200 focus:scale-[1.01] focus:bg-[#FFFBF2] focus:ring-[#D97A22]"
-          />
+              <h1 className="duck-stagger-1 mt-6 text-[30px] font-bold tracking-tight text-[#12172E]">
+                สร้างบัญชีใหม่
+              </h1>
+              <p className="duck-stagger-1 mt-1.5 text-[14px] text-[#625E53]">
+                กรอกชื่อและอีเมล ระบบจะส่งลิงก์ยืนยันให้ทันทีไม่ต้องจำรหัสผ่าน
+              </p>
 
-          <button
-            type="submit"
-            disabled={pending}
-            className="duck-btn-shine mt-1 flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-[#C96B14] text-[15px] font-bold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#B45D0E] hover:shadow-md active:scale-[0.97] disabled:opacity-60"
-          >
-            {pending ? "กำลังส่งลิงก์…" : "เริ่มลุยเลย! (ส่งลิงก์สมัคร)"}
-          </button>
-        </form>
+              {displayError ? (
+                <p role="alert" className="mt-4 rounded-xl bg-[#FDECEC] px-4 py-2.5 text-[13px] font-semibold text-[#C62828]">
+                  {displayError}
+                </p>
+              ) : null}
 
-        <form action={signInWithGoogle} className="duck-stagger-3 mt-2.5 flex flex-col">
-          <input type="hidden" name="callbackUrl" value={callbackUrl} />
-          <button
-            type="submit"
-            className="duck-btn-shine flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#EE5A4F] text-[14px] font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#DC4A3F] hover:shadow-md active:scale-[0.97]"
-          >
-            <GoogleIcon />
-            สมัครด้วย Google
-          </button>
-        </form>
+              {state.message ? (
+                <p role="status" className="mt-4 rounded-xl bg-[#EAF7ED] px-4 py-3 text-[13px] font-semibold text-[#1B5E20]">
+                  {state.message}
+                </p>
+              ) : null}
 
-        <p className="duck-stagger-3 mt-4 text-center text-[12.5px] text-[#5C4107]">
-          มีบัญชีอยู่แล้ว?{" "}
-          <button
-            type="button"
-            onClick={() => setStep("login")}
-            className="cursor-pointer font-bold text-[#12172E] underline underline-offset-2 hover:opacity-80"
-          >
-            เข้าสู่ระบบ
-          </button>
-        </p>
+              <form action={action} className="duck-stagger-2 mt-6 flex flex-col gap-3.5">
+                <input type="hidden" name="callbackUrl" value={callbackUrl} />
+                <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-[#3C382E]">
+                  ชื่อของคุณ
+                  <input
+                    type="text"
+                    name="name"
+                    placeholder="เช่น น้องเป็ด หรือชื่อเล่น"
+                    autoComplete="name"
+                    onFocus={() => setLookingDown(true)}
+                    onBlur={() => setLookingDown(false)}
+                    className="h-12 w-full rounded-xl border-2 border-[#EFE5C9] bg-[#FCF8ED] px-4 text-[14.5px] font-medium text-[#12172E] placeholder:text-[#9A8E74] outline-none transition focus:border-[#F6BE45] focus:bg-white"
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-[#3C382E]">
+                  อีเมล
+                  <input
+                    type="email"
+                    name="email"
+                    required
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    onFocus={() => setLookingDown(true)}
+                    onBlur={() => setLookingDown(false)}
+                    className="h-12 w-full rounded-xl border-2 border-[#EFE5C9] bg-[#FCF8ED] px-4 text-[14.5px] font-medium text-[#12172E] placeholder:text-[#9A8E74] outline-none transition focus:border-[#F6BE45] focus:bg-white"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={pending}
+                  className="duck-btn-shine mt-1 flex h-[52px] w-full cursor-pointer items-center justify-center rounded-xl bg-[#C96B14] text-[15px] font-bold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#B45D0E] hover:shadow-md active:scale-[0.98] disabled:opacity-60"
+                >
+                  {pending ? "กำลังส่งลิงก์…" : "เริ่มลุยเลย! (ส่งลิงก์สมัคร)"}
+                </button>
+              </form>
+
+              <div className="duck-stagger-3 my-5 flex items-center gap-3 text-[12px] text-[#8E8778]">
+                <span className="h-px flex-1 bg-[#EAE4D3]" />
+                <span>หรือสมัครเร็วด้วย</span>
+                <span className="h-px flex-1 bg-[#EAE4D3]" />
+              </div>
+
+              <form action={signInWithGoogle} className="duck-stagger-3 flex flex-col">
+                <input type="hidden" name="callbackUrl" value={callbackUrl} />
+                <button
+                  type="submit"
+                  className="duck-btn-shine flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-[#EE5A4F] text-[14.5px] font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#DC4A3F] hover:shadow-md active:scale-[0.98]"
+                >
+                  <GoogleIcon />
+                  สมัครด้วย Google
+                </button>
+              </form>
+
+              <p className="duck-stagger-3 mt-6 text-center text-[13.5px] text-[#625E53]">
+                มีบัญชีอยู่แล้ว?{" "}
+                <button
+                  type="button"
+                  onClick={() => setStep("login")}
+                  className="cursor-pointer font-bold text-[#12172E] underline underline-offset-2 hover:opacity-80"
+                >
+                  เข้าสู่ระบบ
+                </button>
+              </p>
+            </div>
+          ) : (
+            <div key="d-right-login" className="duck-card-enter flex flex-col rounded-[28px] border border-[#E6E2D6] bg-white p-8 shadow-[0_18px_50px_-20px_rgba(20,26,51,0.16)]">
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setStep("choice")}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#F2F3F7] px-3.5 py-1.5 text-[12.5px] font-semibold text-[#141A33] transition hover:-translate-x-0.5 hover:bg-[#E6E8F0]"
+                >
+                  ← กลับ
+                </button>
+                <span className="rounded-full bg-[#141A33] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#F7C948]">
+                  Log In
+                </span>
+              </div>
+
+              <h1 className="duck-stagger-1 mt-6 text-[28px] font-bold tracking-tight text-[#141A33]">
+                เข้าสู่ระบบ
+              </h1>
+              <p className="duck-stagger-1 mt-1 text-[13.5px] text-[#62687C]">
+                เลือกเข้าด้วย Google หรือรับลิงก์ทางอีเมลของคุณ
+              </p>
+
+              {displayError ? (
+                <p role="alert" className="mt-4 rounded-xl bg-[#FDECEC] px-4 py-2.5 text-[13px] font-semibold text-[#C62828]">
+                  {displayError}
+                </p>
+              ) : null}
+
+              {state.message ? (
+                <p role="status" className="mt-4 rounded-xl bg-[#EAF7ED] px-4 py-3 text-[13px] font-semibold text-[#1B5E20]">
+                  {state.message}
+                </p>
+              ) : null}
+
+              <form action={signInWithGoogle} className="duck-stagger-2 mt-6 flex flex-col">
+                <input type="hidden" name="callbackUrl" value={callbackUrl} />
+                <button
+                  type="submit"
+                  className="duck-btn-shine flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border-2 border-[#E2E5EE] bg-white text-[14.5px] font-bold text-[#141A33] shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#141A33] hover:bg-[#FAFBFD] active:scale-[0.98]"
+                >
+                  <GoogleIcon colorful />
+                  เข้าสู่ระบบด้วย Google
+                </button>
+              </form>
+
+              <div className="duck-stagger-2 my-5 flex items-center gap-3 text-[12px] text-[#8A90A6]">
+                <span className="h-px flex-1 bg-[#E7E9F0]" />
+                <span>หรือใช้อีเมล</span>
+                <span className="h-px flex-1 bg-[#E7E9F0]" />
+              </div>
+
+              <form action={action} className="duck-stagger-3 flex flex-col gap-3.5">
+                <input type="hidden" name="callbackUrl" value={callbackUrl} />
+                <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-[#2A314D]">
+                  อีเมลของคุณ
+                  <input
+                    type="email"
+                    name="email"
+                    required
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    onFocus={() => setLookingDown(true)}
+                    onBlur={() => setLookingDown(false)}
+                    className="h-12 w-full rounded-xl border-2 border-[#E2E5EE] bg-[#F7F8FC] px-4 text-[14.5px] font-medium text-[#141A33] placeholder:text-[#8E95AD] outline-none transition focus:border-[#141A33] focus:bg-white"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={pending}
+                  className="duck-btn-shine flex h-[52px] w-full cursor-pointer items-center justify-center rounded-xl bg-[#141A33] text-[15px] font-bold text-[#F7C948] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1F284D] hover:shadow-md active:scale-[0.98] disabled:opacity-60"
+                >
+                  {pending ? "กำลังส่งลิงก์…" : "ส่งลิงก์เข้าสู่ระบบ"}
+                </button>
+              </form>
+
+              <p className="duck-stagger-3 mt-6 text-center text-[13.5px] text-[#62687C]">
+                ยังไม่มีบัญชี?{" "}
+                <button
+                  type="button"
+                  onClick={() => setStep("signup")}
+                  className="cursor-pointer font-bold text-[#B96A12] underline underline-offset-2 hover:opacity-80"
+                >
+                  สมัครสมาชิก
+                </button>
+              </p>
+            </div>
+          )}
+        </div>
       </section>
-    );
-  }
+    </div>
+  );
 
-  // 3) หน้าเข้าสู่ระบบ (Log In): โทนกรมท่าเข้มสุขุม ตัดกับหน้า Sign Up ชัดเจน
   return (
-    <section
-      key="login"
-      aria-label="เข้าสู่ระบบ"
-      className="duck-card-enter relative flex w-full max-w-[360px] flex-col overflow-hidden rounded-[36px] bg-[#141A33] px-7 pb-7 pt-5 text-[#FFFBF2] shadow-[0_24px_60px_-15px_rgba(10,14,30,0.45)]"
-    >
-      <div className="mb-1 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => setStep("choice")}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-[12px] font-semibold text-[#D6DDF5] transition hover:-translate-x-0.5 hover:bg-white/20"
-        >
-          ← กลับ
-        </button>
-        <span className="rounded-full bg-[#F7C948]/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#F7C948]">
-          Log In
-        </span>
-      </div>
-
-      <LogInDuckHeader lookingDown={lookingDown} />
-
-      <h1 className="duck-stagger-1 mt-3 text-center text-[25px] font-bold tracking-tight text-[#FFFBF2]">
-        ยินดีต้อนรับกลับมา!
-      </h1>
-      <p className="duck-stagger-1 mt-1 text-center text-[12.5px] text-[#A9B4D8]">
-        เข้าสู่ระบบด้วยอีเมลหรือบัญชี Google ของคุณ
-      </p>
-
-      {displayError ? (
-        <p
-          role="alert"
-          className="mt-3 rounded-xl bg-[#EF5350]/20 px-3.5 py-2 text-center text-[12.5px] font-semibold text-[#FFCDD2]"
-        >
-          {displayError}
-        </p>
-      ) : null}
-
-      {state.message ? (
-        <p
-          role="status"
-          className="mt-3 rounded-xl bg-[#66BB6A]/20 px-3.5 py-2.5 text-center text-[12.5px] font-semibold text-[#C8E6C9]"
-        >
-          {state.message}
-        </p>
-      ) : null}
-
-      <form action={signInWithGoogle} className="duck-stagger-2 mt-5 flex flex-col">
-        <input type="hidden" name="callbackUrl" value={callbackUrl} />
-        <button
-          type="submit"
-          className="duck-btn-shine flex h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-[#FFFBF2] text-[14px] font-bold text-[#141A33] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#F5EEDB] hover:shadow-md active:scale-[0.97]"
-        >
-          <GoogleIcon colorful />
-          เข้าสู่ระบบด้วย Google
-        </button>
-      </form>
-
-      <div className="duck-stagger-2 my-3.5 flex items-center gap-3 text-[11.5px] text-[#7E8BB3]">
-        <span className="h-px flex-1 bg-white/15" />
-        <span>หรือใช้อีเมล</span>
-        <span className="h-px flex-1 bg-white/15" />
-      </div>
-
-      <form action={action} className="duck-stagger-3 flex flex-col gap-3">
-        <input type="hidden" name="callbackUrl" value={callbackUrl} />
-        <input
-          type="email"
-          name="email"
-          required
-          placeholder="อีเมลของคุณ"
-          autoComplete="email"
-          aria-label="อีเมลของคุณ"
-          onFocus={() => setLookingDown(true)}
-          onBlur={() => setLookingDown(false)}
-          className="h-11 w-full rounded-xl border border-white/15 bg-white/10 px-4 text-[14px] font-medium text-white placeholder:text-[#98A4CC] outline-none transition-all duration-200 focus:scale-[1.01] focus:border-[#F7C948] focus:bg-white/15"
-        />
-        <button
-          type="submit"
-          disabled={pending}
-          className="duck-btn-shine flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-[#F7C948] text-[15px] font-bold text-[#141A33] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#E7B736] hover:shadow-md active:scale-[0.97] disabled:opacity-60"
-        >
-          {pending ? "กำลังส่งลิงก์…" : "ส่งลิงก์เข้าสู่ระบบ"}
-        </button>
-      </form>
-
-      <p className="duck-stagger-3 mt-4 text-center text-[12.5px] text-[#A9B4D8]">
-        ยังไม่มีบัญชี?{" "}
-        <button
-          type="button"
-          onClick={() => setStep("signup")}
-          className="cursor-pointer font-bold text-[#F7C948] underline underline-offset-2 hover:opacity-85"
-        >
-          สมัครสมาชิก
-        </button>
-      </p>
-    </section>
+    <>
+      {mobileView}
+      {desktopView}
+    </>
   );
 }

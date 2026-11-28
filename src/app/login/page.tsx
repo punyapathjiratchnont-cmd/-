@@ -10,8 +10,8 @@ export const metadata = { title: `${PAGE.login.title} | Calender` };
 
 export default function LoginPage(props: PageProps<"/login">) {
   return (
-    <main className="mx-auto flex min-h-[calc(100dvh-2rem)] w-full flex-1 flex-col items-center justify-center px-4 py-10">
-      <Suspense fallback={<div className="h-[540px] w-full max-w-[360px] animate-pulse rounded-[36px] bg-subtle" />}>
+    <main className="fixed inset-0 z-40 flex min-h-dvh w-full flex-col overflow-y-auto bg-[#FCF8ED]">
+      <Suspense fallback={<div className="min-h-dvh w-full animate-pulse bg-[#FCF8ED]" />}>
         <Login searchParams={props.searchParams} />
       </Suspense>
     </main>

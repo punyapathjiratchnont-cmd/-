@@ -1,4 +1,5 @@
 import { signOutAction } from "@/app/actions";
+import { AppAside } from "@/components/app-aside";
 import { AppClient } from "@/components/app-client";
 import { MainNav } from "@/components/main-nav";
 import { Button } from "@/components/ui/button";
@@ -15,14 +16,14 @@ export async function NavLoader() {
   return (
     <>
       {user ? (
-        <aside className="flex shrink-0 items-center justify-end gap-5 px-5 py-3 sm:sticky sm:top-0 sm:h-dvh sm:w-[232px] sm:flex-col sm:items-stretch sm:justify-start sm:border-r sm:border-line sm:bg-surface sm:px-4 sm:py-6">
+        <AppAside>
           <MainNav unread={unread} />
           <form action={signOutAction} className="sm:mt-auto">
             <Button type="submit" variant="secondary" size="sm" className="w-full" title={user.email}>
               {ACTION.logout}
             </Button>
           </form>
-        </aside>
+        </AppAside>
       ) : null}
       <AppClient unread={unread} userId={user?.id ?? null} />
     </>

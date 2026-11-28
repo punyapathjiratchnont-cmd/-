@@ -74,7 +74,22 @@ export const FORMS = {
   linkId: z.object({ id }),
   dailyTime: z.object({ teamId: id, dailyTime: z.string().regex(/^\d{2}:\d{2}$/, { error: ERR.pickTime }) }),
   join: z.object({ token: z.string().regex(/^[a-f0-9]{32}$/, { error: ERR.inviteDead }) }),
-  profile: z.object({ name: name80, color: z.enum(["brand", "done", "pending", "todo"]), next: text(500) }),
+  // บัตรสมาชิก: บังคับกรอกทุกช่องรวมรูป
+  profile: z.object({
+    name: name80,
+    birthDate: z.iso
+      .date({ error: ERR.needBirthDate })
+      .refine((v) => v >= "1900-01-01" && v <= new Date().toISOString().slice(0, 10), { error: ERR.badBirthDate }),
+    gender: z.enum(["male", "female", "other", "unspecified"], { error: ERR.needGender }),
+    phone: z
+      .string({ error: ERR.badPhone })
+      .transform((v) => v.replace(/[\s-]/g, ""))
+      .pipe(z.string().regex(/^0\d{8,9}$/, { error: ERR.badPhone })),
+    school: required(120, ERR.needSchool),
+    photo: z.literal("yes", { error: ERR.needPhoto }),
+    color: z.enum(["brand", "done", "pending", "todo"]),
+    next: text(500),
+  }),
 
   // ---------- เข้าสู่ระบบ ----------
   login: z.object({ email: z.email({ error: ERR.needEmail }), callbackUrl: text(500) }),

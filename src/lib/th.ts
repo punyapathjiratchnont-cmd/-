@@ -129,7 +129,7 @@ export const PAGE = {
   task: { title: "รายละเอียดงาน", back: "← งานของฉัน", parent: "← งานใหญ่" },
   teams: { title: "ทีมของฉัน", allTeams: "← ทีมทั้งหมด" },
   settings: { title: "ตั้งค่า" },
-  welcome: { title: "ชื่อและสีของคุณ", lead: "เพื่อนในทีมจะเห็นคุณแบบนี้" },
+  welcome: { title: "ทำบัตรสมาชิกของคุณ", lead: "พิมพ์ในบัตรได้เลย ต้องครบทุกช่องรวมรูป" },
   join: { title: "เข้าร่วมทีม" },
   login: { title: "เข้าสู่ระบบ" },
 } as const;
@@ -338,7 +338,7 @@ export const TEXT = {
   pushDenied: "ไม่ได้รับอนุญาต เปิดได้ที่การตั้งค่าของเบราว์เซอร์",
   prefsNote: "ทุกเรื่องยังอยู่ในกระดิ่งเสมอ “ถูกมอบงาน” และ “ขอเลื่อน” ปิดไม่ได้",
   to: "ถึง",
-  editProfile: "แก้ชื่อและสีของฉัน",
+  editProfile: "แก้บัตรสมาชิกของฉัน",
   confirmLeave: "ออกจากทีมนี้?",
   confirmRemove: (name: string) => `เอา ${name} ออกจากทีม?`,
   confirmDeleteTeam: (name: string) => `ลบทีม "${name}" และข้อมูลทั้งหมด? กู้คืนไม่ได้`,
@@ -381,6 +381,37 @@ export const NOTICE = {
   home: "กลับไปงานของฉัน",
 } as const;
 
+/** บัตรสมาชิก (ไม่ใช่เอกสารราชการ) */
+export const CARD = {
+  title: "บัตรสมาชิกชาวเป็ด",
+  titleEn: "DUCK MEMBER CARD",
+  notOfficial: "ใช้ภายในแอปเท่านั้น ไม่ใช่เอกสารราชการ",
+  private: "วันเกิด เพศ เบอร์ โรงเรียน และรูป เห็นได้เฉพาะคุณ เพื่อนในทีมเห็นแค่ชื่อและสี",
+  name: "ชื่อ–นามสกุล",
+  nameEn: "Name",
+  birth: "วันเดือนปีเกิด",
+  birthEn: "Date of birth",
+  buddhistYear: (y: number) => `พ.ศ. ${y}`,
+  gender: "เพศ",
+  genderEn: "Gender",
+  pickGender: "เลือก",
+  genders: { male: "ชาย", female: "หญิง", other: "อื่นๆ", unspecified: "ไม่อยากระบุ" },
+  phone: "เบอร์โทร",
+  phoneEn: "Phone",
+  email: "อีเมล",
+  emailEn: "Email",
+  school: "โรงเรียน",
+  schoolEn: "School",
+  photo: "ใส่รูป",
+  changePhoto: "เปลี่ยนรูป",
+  uploading: "กำลังอัปโหลด…",
+  namePlaceholder: "พิมพ์ชื่อของคุณ",
+  phonePlaceholder: "08x-xxx-xxxx",
+  schoolPlaceholder: "ชื่อโรงเรียน",
+  color: "สีประจำตัว",
+  submit: "ออกบัตรเลย!",
+} as const;
+
 /** ข้อความแจ้งผลชั่วคราว */
 export const MSG = {
   offline: "ออฟไลน์ ข้อมูลอาจไม่ใช่ล่าสุด แก้ไขได้เมื่อกลับมาออนไลน์",
@@ -411,6 +442,15 @@ export const MSG = {
 
 /** ข้อความผิดพลาด */
 export const ERR = {
+  needBirthDate: "เลือกวันเดือนปีเกิด",
+  badBirthDate: "วันเกิดไม่ถูกต้อง",
+  needGender: "เลือกเพศ",
+  badPhone: "เบอร์โทรต้องขึ้นต้นด้วย 0 มี 9–10 หลัก",
+  needSchool: "ใส่ชื่อโรงเรียน",
+  needPhoto: "ใส่รูปของคุณก่อน",
+  badPhoto: "ใช้รูปนี้ไม่ได้ ลองรูปอื่น",
+  photoUpload: "อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง",
+  cardNotReady: "ระบบบัตรยังไม่พร้อม ต้องรันไฟล์ supabase/run-now.sql ก่อน",
   generic: "ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง",
   invalid: "ข้อมูลไม่ถูกต้อง",
   duplicate: "มีรายการนี้อยู่แล้ว",

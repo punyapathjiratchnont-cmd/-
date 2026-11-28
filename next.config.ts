@@ -7,7 +7,7 @@ const csp = [
   // Next ใส่สคริปต์ inline (และสคริปต์กันธีมกะพริบใน layout) — dev ต้องใช้ eval สำหรับ hot reload
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob: ${supabase}`,
   "font-src 'self'",
   `connect-src 'self' ${supabase} ${supabase.replace(/^https/, "wss")}`,
   "worker-src 'self'",
