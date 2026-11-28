@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { buttonClass, inputClass } from "@/components/form-ui";
+import { buttonClass, inputClass } from "@/components/ui-classes";
 
 /** ช่องแสดงลิงก์ + ปุ่มคัดลอก (คัดลอกไม่ได้ก็ยังเลือกข้อความเองได้) */
 export function CopyLink({ path, base }: { path: string; base: string }) {

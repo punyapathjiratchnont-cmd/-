@@ -13,7 +13,8 @@ import {
   setAdmin,
   setProjectArchived,
 } from "@/app/teams/actions";
-import { ActionForm, buttonClass, dangerButtonClass, inputClass, secondaryButtonClass } from "@/components/form-ui";
+import { ActionForm } from "@/components/form-ui";
+import { buttonClass, dangerButtonClass, inputClass, secondaryButtonClass } from "@/components/ui-classes";
 import { Paper } from "@/components/paper";
 import { Avatar, groupClass, rowClass, sectionTitleClass } from "@/components/team-ui";
 import { requireProfile } from "@/lib/profile";

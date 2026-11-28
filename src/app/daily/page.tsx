@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { submitDaily } from "@/app/work/actions";
-import { ActionForm, buttonClass, inputClass } from "@/components/form-ui";
+import { ActionForm } from "@/components/form-ui";
+import { buttonClass, inputClass } from "@/components/ui-classes";
 import { NeedProject, TodayLabel, WorkShell } from "@/components/work/work-shell";
 import { createClient } from "@/lib/supabase/server";
 import { addDaysKey, bkkDay, todayKey } from "@/lib/work";

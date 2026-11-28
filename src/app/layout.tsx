@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { IBM_Plex_Sans_Thai } from "next/font/google";
 import { AuthNav, AuthNavFallback } from "@/components/auth-nav";
 import { NavLoader } from "@/components/nav-loader";
+import { QueryProvider } from "@/components/query-provider";
+import { Toaster } from "@/components/ui/sonner";
 import { ReminderWatcher } from "@/components/reminder-watcher";
 import { getOptionalUser } from "@/lib/auth";
 import { AUTH_ENABLED, GUEST_KEY } from "@/lib/supabase/config";
@@ -39,7 +41,7 @@ async function Reminders() {
   return key ? <ReminderWatcher userKey={key} /> : null;
 }
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children, panel }: LayoutProps<"/">) {
   return (
     // suppressHydrationWarning: สคริปต์ด้านล่างตั้ง data-theme / lang ก่อน React เริ่มทำงาน
     <html
@@ -52,6 +54,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: SETTINGS_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col bg-app text-ink sm:flex-row">
+        <QueryProvider>
         {/* จอคอม: แถบข้างซ้าย / มือถือ: หัวเรื่องบางๆ + แถบเมนูล่าง (อยู่ใน MainNav) */}
         <aside className="flex shrink-0 items-center justify-between gap-5 px-5 py-3 sm:sticky sm:top-0 sm:h-dvh sm:w-[232px] sm:flex-col sm:items-stretch sm:justify-start sm:border-r sm:border-line sm:bg-surface sm:px-4 sm:py-6">
           <Link href="/" className="flex items-center gap-2.5 sm:px-2">
@@ -74,6 +77,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         {/* pb-20: เว้นที่ไม่ให้แถบเมนูล่าง (มือถือ) บังเนื้อหา */}
         <div className="flex min-w-0 flex-1 flex-col pb-20 sm:pb-0">{children}</div>
+        {panel}
+        <Toaster />
+        </QueryProvider>
       </body>
     </html>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { inputClass, secondaryButtonClass } from "@/components/form-ui";
+import { inputClass, secondaryButtonClass } from "@/components/ui-classes";
 import { groupClass } from "@/components/team-ui";
 import { TaskRow } from "@/components/work/task-row";
 import { addDaysKey, compareWork, STATUS_LABEL, type Status, type TeamTask } from "@/lib/work";

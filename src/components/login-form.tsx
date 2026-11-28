@@ -2,7 +2,8 @@
 
 import { useActionState } from "react";
 import { signInWithEmail, signInWithGoogle, type FormState } from "@/app/actions";
-import { buttonClass, FormMessage, inputClass, secondaryButtonClass } from "@/components/form-ui";
+import { FormMessage } from "@/components/form-ui";
+import { buttonClass, inputClass, secondaryButtonClass } from "@/components/ui-classes";
 
 export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(signInWithEmail, {});

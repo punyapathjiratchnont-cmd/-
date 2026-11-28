@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { saveProfile } from "@/app/welcome/actions";
-import { ActionForm, buttonClass, inputClass } from "@/components/form-ui";
+import { ActionForm } from "@/components/form-ui";
+import { buttonClass, inputClass } from "@/components/ui-classes";
 import { Paper } from "@/components/paper";
 import { AVATAR_COLORS } from "@/components/team-ui";
 import { getCurrentUser } from "@/lib/auth";

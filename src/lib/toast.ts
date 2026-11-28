@@ -1,6 +1,10 @@
-/** แถบแจ้งผลชั่วคราวพร้อมปุ่ม (เลิกทำ / ลองใหม่) — AppClient เป็นคนแสดง */
+import { toast } from "sonner";
+
+/** แถบแจ้งผลชั่วคราวพร้อมปุ่ม (เลิกทำ / ลองใหม่) ค้างไว้ 6 วินาที — แสดงด้วย Sonner ของ shadcn/ui */
 export type Toast = { text: string; action?: { label: string; run: () => void }; tone?: "error" };
 
-export function showToast(toast: Toast) {
-  window.dispatchEvent(new CustomEvent<Toast>("calender:toast", { detail: toast }));
+export function showToast({ text, action, tone }: Toast) {
+  const options = { duration: 6000, action: action ? { label: action.label, onClick: action.run } : undefined };
+  if (tone === "error") toast.error(text, options);
+  else toast(text, options);
 }

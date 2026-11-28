@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { offerHelp, resolveHelp } from "@/app/work/actions";
-import { ActionForm, buttonClass, secondaryButtonClass } from "@/components/form-ui";
+import { ActionForm } from "@/components/form-ui";
+import { buttonClass, secondaryButtonClass } from "@/components/ui-classes";
 import { Avatar, groupClass, rowClass, sectionTitleClass } from "@/components/team-ui";
 import { TaskRow } from "@/components/work/task-row";
 import { NeedProject, TodayLabel, WorkShell } from "@/components/work/work-shell";

@@ -7,7 +7,8 @@ import {
   toggleVote,
   toggleWatch,
 } from "@/app/work/actions";
-import { ActionForm, buttonClass, inputClass, secondaryButtonClass } from "@/components/form-ui";
+import { ActionForm } from "@/components/form-ui";
+import { buttonClass, inputClass, secondaryButtonClass } from "@/components/ui-classes";
 import { Avatar, groupClass, rowClass, sectionTitleClass } from "@/components/team-ui";
 import { NewTaskForm } from "@/components/work/new-task-form";
 import { TaskRow } from "@/components/work/task-row";

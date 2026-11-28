@@ -3,10 +3,13 @@
 import { createBrowserClient } from "@supabase/ssr";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { secondaryButtonClass } from "@/components/form-ui";
+import { secondaryButtonClass } from "@/components/ui-classes";
 import { groupClass, sectionTitleClass } from "@/components/team-ui";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 import { showToast } from "@/lib/toast";
+
+const logFile = (taskId: string, added: boolean, name: string) =>
+  createBrowserClient(SUPABASE_URL, SUPABASE_KEY).rpc("log_attachment", { p_task_id: taskId, p_added: added, p_name: name });
 
 export type Attachment = { path: string; name: string; size: number; url: string | null };
 
@@ -41,6 +44,7 @@ export function Attachments({ taskId, files }: { taskId: string; files: Attachme
       setBusy(`กำลังอัปโหลด ${file.name}…`);
       const path = makePath(taskId, file.name);
       const { error } = await storage().upload(path, file, { contentType: file.type || undefined });
+      if (!error) await logFile(taskId, true, file.name);
       if (error) showToast({ text: `อัปโหลด "${file.name}" ไม่สำเร็จ`, tone: "error", action: { label: "ลองใหม่", run: () => upload(list) } });
     }
     setBusy("");
@@ -53,7 +57,10 @@ export function Attachments({ taskId, files }: { taskId: string; files: Attachme
     const { error } = await storage().remove([file.path]);
     setBusy("");
     if (error) showToast({ text: "ลบไฟล์ไม่สำเร็จ", tone: "error" });
-    else router.refresh();
+    else {
+      await logFile(taskId, false, file.name);
+      router.refresh();
+    }
   };
 
   return (

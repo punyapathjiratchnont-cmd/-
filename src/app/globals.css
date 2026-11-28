@@ -91,6 +91,25 @@
   --color-background: var(--app);
   --color-foreground: var(--ink);
 
+  /* ชื่อโทเคนของ shadcn/ui ชี้มาที่โทเคน Figma ชุดเดียวกัน */
+  --color-primary: var(--brand);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--subtle);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--subtle);
+  --color-muted-foreground: var(--ink-2);
+  --color-accent: var(--brand-soft);
+  --color-accent-foreground: var(--brand);
+  --color-destructive: var(--danger);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--brand);
+  --radius: 12px;
+
   /* ชื่อเดิมของหน้า to-do/ปฏิทิน ชี้มาสีใหม่ (จะเลิกใช้เมื่อย้ายหน้าเหล่านั้น) */
   --color-indigo: var(--ink);
   --color-cream: var(--app);

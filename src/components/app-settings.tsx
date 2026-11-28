@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { savePushSubscription, sendTestPush } from "@/app/work/actions";
 import { isIosSafari } from "@/components/app-client";
-import { buttonClass, secondaryButtonClass } from "@/components/form-ui";
+import { buttonClass, secondaryButtonClass } from "@/components/ui-classes";
 
 const toKey = (base64: string) => {
   const raw = atob((base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));

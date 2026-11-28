@@ -4,7 +4,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
-import type { Toast } from "@/lib/toast";
+import { MSG } from "@/lib/th";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 declare global {
@@ -32,22 +32,6 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
   const [install, setInstall] = useState<"android" | "ios" | null>(null);
   // ข้อความผูกกับหน้าที่เกิด เปลี่ยนหน้าแล้วหายเอง
   const [notice, setNotice] = useState<{ path: string; text: string } | null>(null);
-
-  // ---------- แถบผลชั่วคราว (เลิกทำ / ลองใหม่) ค้างไว้ 6 วินาที ----------
-  const [toast, setToast] = useState<Toast | null>(null);
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const onToast = (e: Event) => {
-      clearTimeout(timer);
-      setToast((e as CustomEvent<Toast>).detail);
-      timer = setTimeout(() => setToast(null), 6000);
-    };
-    window.addEventListener("calender:toast", onToast);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("calender:toast", onToast);
-    };
-  }, []);
 
   // ---------- service worker ----------
   useEffect(() => {
@@ -147,7 +131,7 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
         const row = (payload.new ?? payload.old) as { id?: string; task_id?: string };
         const open = pathRef.current.match(/^\/task\/([\w-]+)/)?.[1];
         // คนอื่นแก้งานที่กำลังเปิดอยู่ → บอกก่อน ไม่ทับเงียบๆ
-        if (open && (row.id === open || row.task_id === open) && table === "tasks") setNotice({ path: pathRef.current, text: "มีคนอัปเดตงานนี้เมื่อสักครู่" });
+        if (open && (row.id === open || row.task_id === open) && table === "tasks") setNotice({ path: pathRef.current, text: MSG.updated });
         refreshSoon();
       });
     }
@@ -179,7 +163,7 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
         lastG = Date.now();
       } else if (key === "m" && Date.now() - lastG < 1000) {
         router.push("/my");
-      } else if (e.key === "Escape" && pathRef.current.startsWith("/task/")) {
+      } else if (e.key === "Escape" && pathRef.current.startsWith("/task/") && !document.querySelector("[role=dialog]")) {
         router.back();
       }
     };
@@ -198,7 +182,7 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
     <>
       {offline ? (
         <div role="status" className={`${banner} top-3 bg-ink text-app`}>
-          ออฟไลน์ ข้อมูลอาจไม่ใช่ล่าสุด แก้ไขได้เมื่อกลับมาออนไลน์
+          {MSG.offline}
         </div>
       ) : null}
       {notice?.path === pathname ? (
@@ -207,30 +191,13 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
           <button type="button" onClick={() => setNotice(null)} className="min-h-11 px-2 font-semibold">ปิด</button>
         </div>
       ) : null}
-      {toast ? (
-        <div role="status" className={`${banner} bottom-[calc(96px+env(safe-area-inset-bottom))] sm:bottom-5 ${toast.tone === "error" ? "bg-danger text-white" : "bg-ink text-app"}`}>
-          <span className="flex-1">{toast.text}</span>
-          {toast.action ? (
-            <button
-              type="button"
-              className="min-h-11 px-2 font-semibold underline"
-              onClick={() => {
-                toast.action?.run();
-                setToast(null);
-              }}
-            >
-              {toast.action.label}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
       {waiting ? (
         <button
           type="button"
           onClick={() => waiting.postMessage("SKIP_WAITING")}
           className={`${banner} bottom-[calc(96px+env(safe-area-inset-bottom))] bg-brand text-left font-semibold text-white sm:bottom-5`}
         >
-          มีเวอร์ชันใหม่ แตะเพื่ออัปเดต
+          {MSG.newVersion}
         </button>
       ) : null}
       {install && !waiting ? (

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { setStatus } from "@/app/work/actions";
+import { ACTION } from "@/lib/th";
 import { showToast } from "@/lib/toast";
 import type { Status } from "@/lib/work";
 
@@ -27,13 +28,13 @@ export function QuickDone({ id, status, title, review, repeat }: { id: string; s
       const result = await send(target);
       if (result.error) {
         setChecked(false);
-        showToast({ text: result.error, tone: "error", action: { label: "ลองใหม่", run } });
+        showToast({ text: result.error, tone: "error", action: { label: ACTION.retry, run } });
         return;
       }
       showToast({
         text: review ? `ส่งตรวจ "${title}" แล้ว` : repeat ? `เสร็จรอบนี้ เลื่อนไปรอบถัดไปแล้ว` : `เสร็จ "${title}" แล้ว`,
         // งานทำซ้ำเลื่อนวันไปแล้ว ย้อนด้วยปุ่มนี้ไม่ได้
-        action: repeat ? undefined : { label: "เลิกทำ", run: () => void send(status) },
+        action: repeat ? undefined : { label: ACTION.undo, run: () => void send(status) },
       });
     });
   };

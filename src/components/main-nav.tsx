@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { NAV } from "@/lib/th";
 
 /** ไอคอนจาก Figma ใช้เป็น mask เพื่อเปลี่ยนสีตามสถานะได้ ส่วนที่ Figma ไม่มีวาดด้วย SVG ชุดเดียวกัน */
 const FIGMA: Record<string, string> = {
@@ -55,22 +56,22 @@ type Item = { href: string; label: string; icon: string };
 
 /** คอม: เมนูด้านซ้ายครบทุกหน้า */
 const DESKTOP: Item[] = [
-  { href: "/my", label: "งานของฉัน", icon: "my" },
-  { href: "/board", label: "บอร์ดทีม", icon: "board" },
-  { href: "/pool", label: "กองกลาง", icon: "pool" },
-  { href: "/daily", label: "อัปเดตประจำวัน", icon: "daily" },
-  { href: "/team", label: "ภาพรวมทีม", icon: "team" },
-  { href: "/notifications", label: "แจ้งเตือน", icon: "bell" },
-  { href: "/search", label: "ค้นหา", icon: "search" },
-  { href: "/teams", label: "จัดการทีม", icon: "teams" },
-  { href: "/settings", label: "ตั้งค่า", icon: "settings" },
+  { href: "/my", label: NAV.my, icon: "my" },
+  { href: "/board", label: NAV.board, icon: "board" },
+  { href: "/pool", label: NAV.pool, icon: "pool" },
+  { href: "/daily", label: NAV.daily, icon: "daily" },
+  { href: "/team", label: NAV.team, icon: "team" },
+  { href: "/notifications", label: NAV.notifications, icon: "bell" },
+  { href: "/search", label: NAV.search, icon: "search" },
+  { href: "/teams", label: NAV.teams, icon: "teams" },
+  { href: "/settings", label: NAV.settings, icon: "settings" },
 ];
 /** มือถือ: แถบล่าง 4 ปุ่มตามคู่มือ */
 const MOBILE: Item[] = [
-  { href: "/my", label: "งานของฉัน", icon: "my" },
-  { href: "/team", label: "ทีม", icon: "team" },
-  { href: "/daily", label: "อัปเดต", icon: "daily" },
-  { href: "/notifications", label: "แจ้งเตือน", icon: "bell" },
+  { href: "/my", label: NAV.my, icon: "my" },
+  { href: "/team", label: NAV.teamShort, icon: "team" },
+  { href: "/daily", label: NAV.dailyShort, icon: "daily" },
+  { href: "/notifications", label: NAV.notifications, icon: "bell" },
 ];
 
 const isActive = (pathname: string, href: string) =>
@@ -114,7 +115,7 @@ export function MainNav({ unread = 0, signedIn = true }: { unread?: number; sign
 
       <Link
         href="/my?new=1"
-        aria-label="สร้างงานใหม่"
+        aria-label={NAV.newTask}
         className="fixed right-5 bottom-[calc(92px+env(safe-area-inset-bottom))] z-30 flex size-14 items-center justify-center rounded-full bg-brand text-3xl text-white shadow-lg sm:hidden"
       >
         +

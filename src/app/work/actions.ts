@@ -12,6 +12,8 @@ import { dispatchNotifications, sendPush } from "@/lib/push";
 import { createClient } from "@/lib/supabase/server";
 import { parseQuickAdd } from "@/lib/tasks";
 import { flag, id, optDate, optId, optTime, readForm, str } from "@/lib/validate";
+import { changesSchema, counterSchema, postponeSchema, rejectSchema } from "@/lib/schemas";
+import { MSG } from "@/lib/th";
 import { todayKey } from "@/lib/work";
 
 type DbError = { code?: string; message: string };
@@ -83,23 +85,54 @@ export async function createTask(_prev: FormState, formData: FormData): Promise<
 
 export const claimTask = action({ id }, (d) => ["claim_task", { p_task_id: d.id }]);
 export const assignTask = action({ id, ownerId: optId }, (d) => ["assign_task", { p_task_id: d.id, p_owner_id: d.ownerId }]);
-export const respondTask = action(
-  { id, action: z.enum(["accept", "reject", "postpone"]), reason: str(500), date: optDate },
-  (d) => ["respond_task", { p_task_id: d.id, p_action: d.action, p_reason: d.reason, p_date: d.date }],
-);
-export const answerPostpone = action({ id, accept: flag, date: optDate }, (d) => [
-  "answer_postpone",
-  { p_task_id: d.id, p_accept: d.accept, p_date: d.date },
-]);
+/** ฟอร์มขอเลื่อน/ปฏิเสธ ตรวจด้วย schema เดียวกับกล่องโต้ตอบในเบราว์เซอร์ */
+export async function respondTask(_prev: FormState, formData: FormData): Promise<FormState> {
+  const base = readForm(formData, { id, action: z.enum(["accept", "reject", "postpone"]) });
+  if (!base.ok) return { error: base.error };
+  const raw = Object.fromEntries(formData);
+  let extra: { p_reason: string | null; p_date: string | null } = { p_reason: null, p_date: null };
+  if (base.data.action === "postpone") {
+    const v = postponeSchema.safeParse(raw);
+    if (!v.success) return { error: v.error.issues[0].message };
+    extra = { p_reason: v.data.reason, p_date: v.data.date };
+  } else if (base.data.action === "reject") {
+    const v = rejectSchema.safeParse(raw);
+    if (!v.success) return { error: v.error.issues[0].message };
+    extra = { p_reason: v.data.reason, p_date: null };
+  }
+  const { error } = await (await db()).rpc("respond_task", { p_task_id: base.data.id, p_action: base.data.action, ...extra });
+  return done(error);
+}
+
+export async function answerPostpone(_prev: FormState, formData: FormData): Promise<FormState> {
+  const base = readForm(formData, { id, accept: flag });
+  if (!base.ok) return { error: base.error };
+  let date: string | null = null;
+  if (!base.data.accept) {
+    const v = counterSchema.safeParse(Object.fromEntries(formData));
+    if (!v.success) return { error: v.error.issues[0].message };
+    date = v.data.date;
+  }
+  const { error } = await (await db()).rpc("answer_postpone", { p_task_id: base.data.id, p_accept: base.data.accept, p_date: date });
+  return done(error);
+}
 export const setStatus = action({ id, status: z.enum(["todo", "doing", "review", "done"]) }, (d) => [
   "set_task_status",
   { p_task_id: d.id, p_status: d.status },
 ]);
 export const setReviewer = action({ id, reviewerId: optId }, (d) => ["set_reviewer", { p_task_id: d.id, p_reviewer_id: d.reviewerId }]);
-export const reviewTask = action({ id, approve: flag, note: str(500) }, (d) => [
-  "review_task",
-  { p_task_id: d.id, p_approve: d.approve, p_note: d.note },
-]);
+export async function reviewTask(_prev: FormState, formData: FormData): Promise<FormState> {
+  const base = readForm(formData, { id, approve: flag });
+  if (!base.ok) return { error: base.error };
+  let note: string | null = null;
+  if (!base.data.approve) {
+    const v = changesSchema.safeParse(Object.fromEntries(formData));
+    if (!v.success) return { error: v.error.issues[0].message };
+    note = v.data.note;
+  }
+  const { error } = await (await db()).rpc("review_task", { p_task_id: base.data.id, p_approve: base.data.approve, p_note: note });
+  return done(error);
+}
 export const deleteTask = action({ id }, (d) => ["delete_task", { p_task_id: d.id }]);
 export const restoreTask = action({ id }, (d) => ["restore_task", { p_task_id: d.id }]);
 export const setParticipant = action(
@@ -135,10 +168,17 @@ export async function updateTask(_prev: FormState, formData: FormData): Promise<
   const { id: taskId, labels, priority, ...rest } = parsed.data;
   const tags = [...new Set(labels.split(",").map((l) => l.trim()).filter(Boolean))];
   if (tags.length > 10) return { error: "ป้ายกำกับไม่เกิน 10 อัน" };
-  const { error, count } = await (await db())
-    .from("tasks")
-    .update({ ...rest, priority: Number(priority), labels: tags }, { count: "exact" })
-    .eq("id", taskId);
+  // ส่งเฉพาะช่องที่ผู้ใช้แก้ (เทียบกับค่าตอนเปิดฟอร์ม) — สองคนแก้คนละช่องพร้อมกันไม่ทับกัน
+  const now: Record<string, string> = Object.fromEntries(
+    ["title", "description", "due_date", "due_time", "deadline", "priority", "repeat", "labels"].map((k) => [k, String(formData.get(k) ?? "").trim()]),
+  );
+  now.is_blocked = formData.get("is_blocked") === "on" ? "on" : "";
+  const values: Record<string, unknown> = { ...rest, priority: Number(priority), labels: tags };
+  const patch = Object.fromEntries(
+    Object.entries(values).filter(([k]) => !formData.has(`orig_${k}`) || String(formData.get(`orig_${k}`)) !== now[k]),
+  );
+  if (!Object.keys(patch).length) return { message: MSG.noChange };
+  const { error, count } = await (await db()).from("tasks").update(patch, { count: "exact" }).eq("id", taskId);
   if (!error && count === 0) return { error: "ไม่พบงาน อาจถูกลบไปแล้ว" };
   return done(error, "บันทึกแล้ว");
 }

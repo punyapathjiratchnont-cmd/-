@@ -1,4 +1,5 @@
 // ชนิดข้อมูลและข้อความของงานทีม (ใช้ได้ทั้งฝั่ง server และ client)
+import { PRIORITY, REPEAT, STATUS, TASK_TYPE } from "@/lib/th";
 import type { Priority, Repeat } from "@/lib/tasks";
 
 export type Status = "pool" | "pending" | "todo" | "doing" | "review" | "done";
@@ -33,14 +34,7 @@ export type TeamTask = {
 export type WorkProject = { id: string; name: string; team_id: string };
 export type Member = { team_id: string; user_id: string; name: string };
 
-export const STATUS_LABEL: Record<Status, string> = {
-  pool: "กองกลาง",
-  pending: "รอตอบรับ",
-  todo: "ต้องทำ",
-  doing: "กำลังทำ",
-  review: "รอตรวจ",
-  done: "เสร็จ",
-};
+export const STATUS_LABEL: Record<Status, string> = STATUS;
 
 /** สีตามตัวแปร status/* ใน Figma */
 export const STATUS_TONE: Record<Status, { rail: string; text: string }> = {
@@ -53,12 +47,7 @@ export const STATUS_TONE: Record<Status, { rail: string; text: string }> = {
 };
 
 /** มีสองระดับ: 1 = สูง, 4 = ปกติ */
-export const TYPE_LABEL: Record<TaskType, string> = {
-  single: "งานเดี่ยว",
-  split: "แบ่งงานย่อย",
-  together: "ทำพร้อมกัน",
-  checklist: "ทุกคนทำเหมือนกัน",
-};
+export const TYPE_LABEL: Record<TaskType, string> = TASK_TYPE;
 
 export type Participant = { task_id: string; user_id: string; role: "member" | "helper"; done: boolean };
 
@@ -71,15 +60,9 @@ export function addDaysKey(key: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export const PRIORITY_LABEL = { 4: "ปกติ", 1: "สูง" } as const;
+export const PRIORITY_LABEL = PRIORITY;
 
-export const REPEAT_LABEL: Record<Repeat, string> = {
-  daily: "ทุกวัน",
-  weekdays: "วันทำงาน",
-  weekly: "ทุกสัปดาห์",
-  monthly: "ทุกเดือน",
-  yearly: "ทุกปี",
-};
+export const REPEAT_LABEL: Record<Repeat, string> = REPEAT;
 
 /** วันนี้ตามเวลาไทย "YYYY-MM-DD" (server อาจอยู่โซนอื่น) */
 export const todayKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());

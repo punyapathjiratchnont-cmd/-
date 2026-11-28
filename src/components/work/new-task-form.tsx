@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { createTask } from "@/app/work/actions";
-import { ActionForm, buttonClass, inputClass } from "@/components/form-ui";
+import { ActionForm } from "@/components/form-ui";
+import { buttonClass, inputClass } from "@/components/ui-classes";
 import { TYPE_LABEL, type Member, type TaskType, type WorkProject } from "@/lib/work";
 
 /**

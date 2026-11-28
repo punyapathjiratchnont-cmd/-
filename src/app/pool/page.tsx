@@ -1,7 +1,6 @@
-import { claimTask } from "@/app/work/actions";
-import { ActionForm, buttonClass } from "@/components/form-ui";
 import { NewTaskForm } from "@/components/work/new-task-form";
 import { ShowMore } from "@/components/work/show-more";
+import { ClaimButton } from "@/components/work/respond-actions";
 import { TaskRow } from "@/components/work/task-row";
 import { NeedProject, WorkShell } from "@/components/work/work-shell";
 import { compareWork, todayKey } from "@/lib/work";
@@ -35,12 +34,7 @@ async function Pool() {
             names={names}
             progress={progress[task.id]}
             project={projects.find((p) => p.id === task.project_id)?.name}
-            action={
-              <ActionForm action={claimTask}>
-                <input type="hidden" name="id" value={task.id} />
-                <button type="submit" className={`${buttonClass} !min-h-9 !px-3 !text-[13px]`}>หยิบงานนี้</button>
-              </ActionForm>
-            }
+            action={<ClaimButton id={task.id} />}
           />
         ))}
       />
