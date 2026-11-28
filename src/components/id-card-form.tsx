@@ -50,7 +50,7 @@ async function toCardPhoto(file: File): Promise<Blob> {
 function Pill({ en, th, error, delay, className, children }: { en: string; th: string; error?: string; delay: number; className?: string; children: ReactNode }) {
   return (
     <label className={cn("card-field-in flex min-w-0 flex-col gap-0.5", className)} style={{ animationDelay: `${delay}ms` }}>
-      <span className="pl-3 text-[10px] font-extrabold tracking-[0.14em] text-[var(--c-ink)] transition-colors duration-700">
+      <span className="truncate whitespace-nowrap pl-3 text-[10px] font-extrabold tracking-[0.14em] text-[var(--c-ink)] transition-colors duration-700">
         {en} <span className="font-semibold tracking-normal opacity-60">{th}</span>
       </span>
       {children}
@@ -266,7 +266,7 @@ export function IdCardForm({ userId, email, next, photoUrl, defaults }: { userId
               </>
             ) : null}
 
-            <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-4 p-5 [grid-template-areas:'title_photo'_'fields_fields'] sm:grid-cols-[150px_1fr_auto] sm:p-6 sm:[grid-template-areas:'title_fields_photo']">
+            <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-5 p-5 [grid-template-areas:'title_photo'_'fields_fields'] sm:p-7">
               {/* หัวบัตร + ชิป */}
               <div className="flex flex-col gap-3 [grid-area:title]">
                 <div className="card-title-in leading-none" style={{ animationDelay: "150ms" }}>
@@ -290,10 +290,10 @@ export function IdCardForm({ userId, email, next, photoUrl, defaults }: { userId
                     {Object.entries(CARD.genders).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </Pill>
-                <Pill en={CARD.phoneEn} th={CARD.phone} error={err("phone")} delay={delay(3)} className="col-span-2">
+                <Pill en={CARD.phoneEn} th={CARD.phone} error={err("phone")} delay={delay(3)} className="col-span-2 sm:col-span-1">
                   <input type="tel" inputMode="tel" className={pill} maxLength={14} autoComplete="tel" placeholder={CARD.phonePlaceholder} aria-invalid={Boolean(err("phone"))} disabled={busy} {...form.register("phone")} />
                 </Pill>
-                <Pill en={CARD.schoolEn} th={CARD.school} error={err("school")} delay={delay(4)} className="col-span-2">
+                <Pill en={CARD.schoolEn} th={CARD.school} error={err("school")} delay={delay(4)} className="col-span-2 sm:col-span-1">
                   <input className={pill} maxLength={120} autoComplete="organization" placeholder={CARD.schoolPlaceholder} aria-invalid={Boolean(err("school"))} disabled={busy} {...form.register("school")} />
                 </Pill>
                 <Pill en={CARD.emailEn} th={CARD.email} delay={delay(5)} className="col-span-2">
@@ -302,10 +302,10 @@ export function IdCardForm({ userId, email, next, photoUrl, defaults }: { userId
               </div>
 
               {/* รูป */}
-              <div className="flex flex-col items-center gap-1 [grid-area:photo] sm:self-end">
+              <div className="flex flex-col items-center gap-1 [grid-area:photo]">
                 <label
                   className={cn(
-                    "card-title-in relative block h-[130px] w-[104px] cursor-pointer overflow-hidden rounded-2xl border-[3px] transition-[border-color,transform] duration-300 hover:scale-[1.03] focus-within:ring-2 focus-within:ring-[var(--c)] sm:h-[190px] sm:w-[152px]",
+                    "card-title-in relative block h-[130px] w-[104px] cursor-pointer overflow-hidden rounded-2xl border-[3px] transition-[border-color,transform] duration-300 hover:scale-[1.03] focus-within:ring-2 focus-within:ring-[var(--c)] min-[400px]:h-[150px] min-[400px]:w-[120px] sm:h-[185px] sm:w-[148px]",
                     err("photo") ? "border-[#C62828]" : "border-[var(--c)]",
                     busy && "pointer-events-none",
                   )}
