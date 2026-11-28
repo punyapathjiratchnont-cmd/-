@@ -199,7 +199,16 @@ export function IdCardForm({ userId, email, next, photoUrl, defaults }: { userId
         throw new Error(ERR.badPhoto);
       });
       const { error } = await browserDb().storage.from("id-photos").upload(`${userId}/photo.jpg`, blob, { upsert: true, contentType: "image/jpeg" });
-      if (error) throw new Error(ERR.photoUpload);
+      if (error) {
+        console.error("id-photo upload", error);
+        const why = error.message.toLowerCase();
+        throw new Error(
+          why.includes("bucket not found") ? ERR.photoNoBucket
+          : why.includes("row-level security") || why.includes("unauthorized") || why.includes("jwt") ? ERR.photoDenied
+          : why.includes("size") || why.includes("too large") ? ERR.photoTooBig
+          : ERR.photoUpload,
+        );
+      }
       setPreview(URL.createObjectURL(blob));
       form.setValue("photo", "yes", { shouldValidate: true });
     } catch (error) {
