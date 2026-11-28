@@ -20,6 +20,7 @@ import {
 import { ActionForm, buttonClass, dangerButtonClass, inputClass, secondaryButtonClass } from "@/components/form-ui";
 import { Paper } from "@/components/paper";
 import { Avatar, groupClass, rowClass, sectionTitleClass } from "@/components/team-ui";
+import { Attachments, type Attachment } from "@/components/work/attachments";
 import { TaskCollab } from "@/components/work/task-collab";
 import { REPEATS } from "@/lib/tasks";
 import { createClient } from "@/lib/supabase/server";
@@ -156,6 +157,20 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
   const field = "flex flex-col gap-1 text-[13px] font-medium text-ink-2";
   const today = todayKey();
   const changeRequest = (events.data as Event[]).findLast((e) => e.type === "changes_requested");
+
+  // ไฟล์แนบ: ชื่อเดิมเข้ารหัสอยู่ในชื่อไฟล์ ลิงก์ดาวน์โหลดใช้ได้ 1 ชั่วโมง
+  const stored = await supabase.storage.from("attachments").list(task.id, { limit: 100, sortBy: { column: "created_at", order: "asc" } });
+  const objects = (stored.data ?? []).filter((f) => f.id);
+  const paths = objects.map((f) => `${task.id}/${f.name}`);
+  const signed = paths.length ? await supabase.storage.from("attachments").createSignedUrls(paths, 3600) : { data: [] };
+  const files: Attachment[] = objects.map((f, i) => {
+    let name = f.name;
+    try {
+      const encoded = f.name.slice(f.name.indexOf("_") + 1).replace(/-/g, "+").replace(/_/g, "/");
+      name = new TextDecoder().decode(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)));
+    } catch {}
+    return { path: paths[i], name, size: Number(f.metadata?.size ?? 0), url: signed.data?.[i]?.signedUrl ?? null };
+  });
 
   const pollRows = (polls.data as unknown as { id: string; starts_at: string; poll_votes: { user_id: string }[] }[]).map((o) => ({
     id: o.id,
@@ -385,6 +400,8 @@ async function Detail({ params }: { params: PageProps<"/task/[id]">["params"] })
           <button type="submit" className={`${secondaryButtonClass} shrink-0`}>เพิ่ม</button>
         </ActionForm>
       </section>
+
+      <Attachments taskId={task.id} files={files} />
 
       <details className="rounded-2xl bg-surface p-4">
         <summary className="cursor-pointer text-base font-bold">แก้ไขรายละเอียด</summary>

@@ -2,6 +2,7 @@ import { answerPostpone, respondTask } from "@/app/work/actions";
 import { ActionForm, buttonClass, inputClass, secondaryButtonClass } from "@/components/form-ui";
 import { groupClass, rowClass, sectionTitleClass } from "@/components/team-ui";
 import { NewTaskForm } from "@/components/work/new-task-form";
+import { ShowMore } from "@/components/work/show-more";
 import { TaskRow } from "@/components/work/task-row";
 import { NeedProject, WorkShell } from "@/components/work/work-shell";
 import { compareWork, formatDay, todayKey, type TeamTask } from "@/lib/work";
@@ -130,11 +131,11 @@ async function MyTasks() {
               {label}
               <span className="text-[13px] font-normal text-ink-2">{list.length} งาน</span>
             </h2>
-            <div className={groupClass}>
-              {list.map((task) => (
-                <TaskRow key={task.id} task={task} today={today} names={names} progress={progress[task.id]} project={projectName(task.project_id)} />
+            <ShowMore
+              items={list.map((task) => (
+                <TaskRow key={task.id} task={task} today={today} names={names} progress={progress[task.id]} project={projectName(task.project_id)} me={user.id} />
               ))}
-            </div>
+            />
           </section>
         ) : null,
       )}

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { groupClass, sectionTitleClass } from "@/components/team-ui";
+import { sectionTitleClass } from "@/components/team-ui";
 import { Board } from "@/components/work/board";
 import { NewTaskForm } from "@/components/work/new-task-form";
+import { ShowMore } from "@/components/work/show-more";
 import { TaskRow } from "@/components/work/task-row";
 import { NeedProject, WorkShell } from "@/components/work/work-shell";
 import { compareWork, formatDay, STATUS_LABEL, todayKey, type TeamTask } from "@/lib/work";
@@ -102,11 +103,11 @@ async function TeamBoard({ searchParams }: { searchParams: PageProps<"/board">["
           {[...groups].map(([label, list]) => (
             <section key={label} className="flex flex-col gap-2">
               <h2 className={sectionTitleClass}>{label} <span className="text-[13px] font-normal text-ink-2">{list.length}</span></h2>
-              <div className={groupClass}>
-                {list.map((task) => (
-                  <TaskRow key={task.id} task={task} today={today} names={names} colors={colors} progress={progress[task.id]} project={projects.find((p) => p.id === task.project_id)?.name} />
+              <ShowMore
+                items={list.map((task) => (
+                  <TaskRow me={user.id} key={task.id} task={task} today={today} names={names} colors={colors} progress={progress[task.id]} project={projects.find((p) => p.id === task.project_id)?.name} />
                 ))}
-              </div>
+              />
             </section>
           ))}
           {shown.length === 0 ? <p className="text-[13px] text-ink-2">ไม่มีงานตามตัวกรองนี้</p> : null}

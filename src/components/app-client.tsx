@@ -4,6 +4,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
+import type { Toast } from "@/lib/toast";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 declare global {
@@ -31,6 +32,22 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
   const [install, setInstall] = useState<"android" | "ios" | null>(null);
   // ข้อความผูกกับหน้าที่เกิด เปลี่ยนหน้าแล้วหายเอง
   const [notice, setNotice] = useState<{ path: string; text: string } | null>(null);
+
+  // ---------- แถบผลชั่วคราว (เลิกทำ / ลองใหม่) ค้างไว้ 6 วินาที ----------
+  const [toast, setToast] = useState<Toast | null>(null);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onToast = (e: Event) => {
+      clearTimeout(timer);
+      setToast((e as CustomEvent<Toast>).detail);
+      timer = setTimeout(() => setToast(null), 6000);
+    };
+    window.addEventListener("calender:toast", onToast);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("calender:toast", onToast);
+    };
+  }, []);
 
   // ---------- service worker ----------
   useEffect(() => {
@@ -188,6 +205,23 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
         <div role="status" className={`${banner} top-3 bg-pending-soft text-ink`}>
           <span className="flex-1">{notice.text}</span>
           <button type="button" onClick={() => setNotice(null)} className="min-h-11 px-2 font-semibold">ปิด</button>
+        </div>
+      ) : null}
+      {toast ? (
+        <div role="status" className={`${banner} bottom-[calc(96px+env(safe-area-inset-bottom))] sm:bottom-5 ${toast.tone === "error" ? "bg-danger text-white" : "bg-ink text-app"}`}>
+          <span className="flex-1">{toast.text}</span>
+          {toast.action ? (
+            <button
+              type="button"
+              className="min-h-11 px-2 font-semibold underline"
+              onClick={() => {
+                toast.action?.run();
+                setToast(null);
+              }}
+            >
+              {toast.action.label}
+            </button>
+          ) : null}
         </div>
       ) : null}
       {waiting ? (

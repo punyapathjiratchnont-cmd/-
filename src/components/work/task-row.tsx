@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/team-ui";
+import { QuickDone } from "@/components/work/quick-done";
 import { daysLate, dueText, STATUS_LABEL, STATUS_TONE, type TeamTask } from "@/lib/work";
 
 /** แถวงานตาม Figma (M1/M5): แถบสีสถานะ ชื่อ ข้อมูลกำกับ และอวาตาร์หรือปุ่มทางขวา */
@@ -12,6 +13,7 @@ export function TaskRow({
   progress,
   project,
   action,
+  me,
 }: {
   task: TeamTask;
   today: string;
@@ -20,6 +22,8 @@ export function TaskRow({
   progress?: { done: number; total: number };
   project?: string;
   action?: ReactNode;
+  /** ใส่เมื่อให้เจ้าของติ๊กจบงานจากแถวได้ */
+  me?: string;
 }) {
   const tone = STATUS_TONE[task.status];
   const late = daysLate(task, today);
@@ -28,6 +32,9 @@ export function TaskRow({
   return (
     <div className={`flex items-stretch ${late ? "bg-danger-soft" : "bg-surface"}`}>
       <span className={`w-[5px] shrink-0 ${tone.rail}`} />
+      {me && task.owner_id === me && task.task_type === "single" && (task.status === "todo" || task.status === "doing") ? (
+        <QuickDone id={task.id} status={task.status} title={task.title} review={Boolean(task.reviewer_id)} repeat={Boolean(task.repeat && task.due_date)} />
+      ) : null}
       <Link href={`/task/${task.id}`} className="min-w-0 flex-1 px-3 py-3 hover:bg-brand-soft">
         <p className={`truncate text-[15px] font-semibold ${task.status === "done" ? "text-ink-3 line-through" : ""}`}>
           {task.title}

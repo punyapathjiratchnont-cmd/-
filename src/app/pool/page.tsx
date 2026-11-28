@@ -1,7 +1,7 @@
 import { claimTask } from "@/app/work/actions";
 import { ActionForm, buttonClass } from "@/components/form-ui";
-import { groupClass } from "@/components/team-ui";
 import { NewTaskForm } from "@/components/work/new-task-form";
+import { ShowMore } from "@/components/work/show-more";
 import { TaskRow } from "@/components/work/task-row";
 import { NeedProject, WorkShell } from "@/components/work/work-shell";
 import { compareWork, todayKey } from "@/lib/work";
@@ -26,8 +26,8 @@ async function Pool() {
   return (
     <>
       <NewTaskForm projects={projects} members={members} me={user.id} defaultOwner="pool" />
-      <div className={groupClass}>
-        {pool.map((task) => (
+      <ShowMore
+        items={pool.map((task) => (
           <TaskRow
             key={task.id}
             task={task}
@@ -43,7 +43,7 @@ async function Pool() {
             }
           />
         ))}
-      </div>
+      />
       <p className="text-center text-[13px] text-ink-2">
         {pool.length ? "ทุกคนหยิบงานได้ ไม่ต้องรออนุมัติ" : "กองกลางว่าง"}
       </p>
