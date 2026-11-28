@@ -1,14 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { IBM_Plex_Sans_Thai } from "next/font/google";
-import { AuthNav, AuthNavFallback } from "@/components/auth-nav";
 import { NavLoader } from "@/components/nav-loader";
 import { QueryProvider } from "@/components/query-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { APP } from "@/lib/th";
-import { ReminderWatcher } from "@/components/reminder-watcher";
-import { getOptionalUser } from "@/lib/auth";
-import { AUTH_ENABLED, GUEST_KEY } from "@/lib/supabase/config";
 import "./globals.css";
 
 const plex = IBM_Plex_Sans_Thai({
@@ -17,8 +13,8 @@ const plex = IBM_Plex_Sans_Thai({
   weight: ["400", "500", "600", "700"],
 });
 
-// อ่านค่าตั้งค่า (ธีม/ภาษา) จาก localStorage แล้วใส่ที่ <html> ก่อนวาดหน้าแรก → ไม่กะพริบสีผิด
-const SETTINGS_SCRIPT = `try{var s=JSON.parse(localStorage.getItem("calender:settings")||"{}"),d=document.documentElement;if(s.theme)d.dataset.theme=s.theme;if(s.lang)d.lang=s.lang}catch(e){}`;
+// อ่านธีมจาก localStorage แล้วใส่ที่ <html> ก่อนวาดหน้าแรก → ไม่กะพริบสีผิด
+const SETTINGS_SCRIPT = `try{var t=JSON.parse(localStorage.getItem("calender:settings")||"{}").theme;if(t)document.documentElement.dataset.theme=t}catch(e){}`;
 
 export const metadata: Metadata = {
   title: "Calender",
@@ -36,12 +32,6 @@ export const viewport: Viewport = {
   themeColor: "#2b3fd6",
 };
 
-/** ตัวเช็คแจ้งเตือนงาน — เปิดล็อคอินอยู่และยังไม่ล็อคอิน จะไม่ทำงาน */
-async function Reminders() {
-  const key = !AUTH_ENABLED || (await getOptionalUser()) ? GUEST_KEY : null;
-  return key ? <ReminderWatcher userKey={key} /> : null;
-}
-
 export default function RootLayout({ children, panel }: LayoutProps<"/">) {
   return (
     // suppressHydrationWarning: สคริปต์ด้านล่างตั้ง data-theme / lang ก่อน React เริ่มทำงาน
@@ -56,21 +46,8 @@ export default function RootLayout({ children, panel }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col bg-app text-ink sm:flex-row">
         <QueryProvider>
-        {/* จอคอม: แถบข้างซ้าย / มือถือ: หัวเรื่องบางๆ + แถบเมนูล่าง (อยู่ใน MainNav) */}
-        <aside className="flex shrink-0 items-center justify-between gap-5 px-5 py-3 sm:sticky sm:top-0 sm:h-dvh sm:w-[232px] sm:flex-col sm:items-stretch sm:justify-start sm:border-r sm:border-line sm:bg-surface sm:px-4 sm:py-6">
-          <Suspense fallback={null}>
-            <NavLoader />
-          </Suspense>
-          {AUTH_ENABLED ? (
-            <div className="ml-auto sm:ml-0 sm:mt-auto">
-              <Suspense fallback={<AuthNavFallback />}>
-                <AuthNav />
-              </Suspense>
-            </div>
-          ) : null}
-        </aside>
         <Suspense fallback={null}>
-          <Reminders />
+          <NavLoader />
         </Suspense>
         {/* pb-20: เว้นที่ไม่ให้แถบเมนูล่าง (มือถือ) บังเนื้อหา */}
         <div className="flex min-w-0 flex-1 flex-col pb-20 sm:pb-0">{children}</div>

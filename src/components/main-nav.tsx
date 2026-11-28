@@ -87,9 +87,8 @@ function Badge({ count }: { count: number }) {
   );
 }
 
-export function MainNav({ unread = 0, signedIn = true }: { unread?: number; signedIn?: boolean }) {
+export function MainNav({ unread = 0 }: { unread?: number }) {
   const pathname = usePathname();
-  if (!signedIn) return null;
 
   return (
     <>

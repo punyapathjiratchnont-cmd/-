@@ -18,6 +18,9 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return ["/calendar", "/tasks"].map((source) => ({ source, destination: "/my", permanent: false }));
+  },
   async headers() {
     return [
       {

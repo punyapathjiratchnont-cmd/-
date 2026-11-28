@@ -1,5 +1,6 @@
-import { Home } from "@/components/home";
+import { redirect } from "next/navigation";
 
-export default function HomePage() {
-  return <Home />;
+/** ไม่มีหน้าแรกแยก: คนที่ล็อกอินแล้ว proxy พาไป /my ส่วนคนที่ยังไม่ล็อกอินไปหน้าเข้าสู่ระบบ */
+export default function Page() {
+  redirect("/login");
 }

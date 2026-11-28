@@ -110,11 +110,6 @@
   --color-ring: var(--brand);
   --radius: 12px;
 
-  /* ชื่อเดิมของหน้า to-do/ปฏิทิน ชี้มาสีใหม่ (จะเลิกใช้เมื่อย้ายหน้าเหล่านั้น) */
-  --color-indigo: var(--ink);
-  --color-cream: var(--app);
-  --color-cream-dark: var(--subtle);
-
   --font-display: var(--font-plex), system-ui, sans-serif;
   --font-label: var(--font-plex), system-ui, sans-serif;
   --font-sans: var(--font-plex), system-ui, sans-serif;

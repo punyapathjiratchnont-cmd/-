@@ -1,5 +1,5 @@
 // ข้อความบนหน้าจอของแอปงานทีมทั้งหมดอยู่ที่นี่ไฟล์เดียว แก้คำที่นี่แล้วเปลี่ยนทั้งแอป
-// (หน้า to-do ส่วนตัว/ปฏิทินเดิมใช้ src/lib/i18n.ts)
+// (หน้าเข้าสู่ระบบเขียนข้อความไว้ใน components/login-form.tsx)
 
 export const STATUS = {
   pool: "กองกลาง",
@@ -165,6 +165,7 @@ export const SECTION = {
   install: "ติดตั้งแอป",
   push: "แจ้งเตือนบนเครื่องนี้",
   prefs: "เลือกเรื่องที่จะเด้งแจ้งเตือน",
+  theme: "ธีม",
   quiet: "ช่วงเวลาห้ามรบกวน",
   of: (done: number, total: number) => `${done} จาก ${total}`,
 } as const;
@@ -338,9 +339,6 @@ export const TEXT = {
   prefsNote: "ทุกเรื่องยังอยู่ในกระดิ่งเสมอ “ถูกมอบงาน” และ “ขอเลื่อน” ปิดไม่ได้",
   to: "ถึง",
   editProfile: "แก้ชื่อและสีของฉัน",
-  legacyData: "ข้อมูลเดิมในเครื่องนี้: ",
-  legacyTodo: "to-do ส่วนตัว",
-  legacyCalendar: "ปฏิทิน",
   confirmLeave: "ออกจากทีมนี้?",
   confirmRemove: (name: string) => `เอา ${name} ออกจากทีม?`,
   confirmDeleteTeam: (name: string) => `ลบทีม "${name}" และข้อมูลทั้งหมด? กู้คืนไม่ได้`,
@@ -373,6 +371,14 @@ export const APP = {
   pushTest: "ทดสอบ: เครื่องนี้รับการแจ้งเตือนได้แล้ว",
   emailSubject: "มีเรื่องรอคุณในงานทีม",
   emailBody: (lines: string[]) => `เรื่องที่ยังไม่ได้เปิดดู:\n\n${lines.map((b) => `• ${b}`).join("\n")}\n\nเปิดแอปเพื่อดูรายละเอียด`,
+} as const;
+
+export const THEME = { day: "กลางวัน", night: "กลางคืน", auto: "ตามเครื่อง" } as const;
+
+export const NOTICE = {
+  notFound: { title: "ไม่พบหน้านี้", body: "ลิงก์อาจผิด หรือสิ่งนี้ถูกลบไปแล้ว" },
+  error: { title: "มีบางอย่างผิดพลาด", body: "ลองใหม่อีกครั้ง ถ้ายังไม่ได้ให้รีเฟรชหน้า" },
+  home: "กลับไปงานของฉัน",
 } as const;
 
 /** ข้อความแจ้งผลชั่วคราว */

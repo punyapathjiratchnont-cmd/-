@@ -1,5 +1,5 @@
 // Service worker: แคชโครงแอปให้เปิดเร็ว อ่านหน้าล่าสุดได้ตอนออฟไลน์ และรับแจ้งเตือน (Web Push)
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC = `static-${VERSION}`;
 const PAGES = `pages-${VERSION}`;
 
