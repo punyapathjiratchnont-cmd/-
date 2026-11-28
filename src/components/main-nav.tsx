@@ -82,7 +82,7 @@ function Badge({ count }: { count: number }) {
   return (
     <span className="ml-auto min-w-5 rounded-full bg-danger px-1.5 text-center text-[11px] font-bold leading-5 text-white">
       {count > 99 ? "99+" : count}
-      <span className="sr-only"> ยังไม่อ่าน</span>
+      <span className="sr-only"> {NAV.unread}</span>
     </span>
   );
 }
@@ -93,7 +93,7 @@ export function MainNav({ unread = 0, signedIn = true }: { unread?: number; sign
 
   return (
     <>
-      <nav aria-label="เมนูหลัก" className="hidden flex-col gap-0.5 sm:flex">
+      <nav aria-label={NAV.main} className="hidden flex-col gap-0.5 sm:flex">
         {DESKTOP.map((item) => {
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
@@ -121,7 +121,7 @@ export function MainNav({ unread = 0, signedIn = true }: { unread?: number; sign
         +
       </Link>
       <nav
-        aria-label="เมนูหลัก"
+        aria-label={NAV.main}
         className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-surface px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden"
       >
         {MOBILE.map((item) => {

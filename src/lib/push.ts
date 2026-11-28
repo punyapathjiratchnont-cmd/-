@@ -2,6 +2,7 @@
 import { createClient as createSupabase } from "@supabase/supabase-js";
 import { sendNotification, setVapidDetails, type PushSubscription } from "web-push";
 import { SUPABASE_URL } from "@/lib/supabase/config";
+import { APP } from "@/lib/th";
 
 export type PushPayload = { body: string; url: string; badge?: number };
 type Sub = { endpoint: string; p256dh: string; auth: string };
@@ -65,8 +66,8 @@ export async function dispatchNotifications(): Promise<{ pushed: number; emailed
         body: JSON.stringify({
           from,
           to: mail.email,
-          subject: "มีเรื่องรอคุณในงานทีม",
-          text: `เรื่องที่ยังไม่ได้เปิดดู:\n\n${mail.bodies.map((b) => `• ${b}`).join("\n")}\n\nเปิดแอปเพื่อดูรายละเอียด`,
+          subject: APP.emailSubject,
+          text: APP.emailBody(mail.bodies),
         }),
       });
       if (res.ok) emailed++;

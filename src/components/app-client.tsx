@@ -1,10 +1,11 @@
 "use client";
 
 import { createBrowserClient } from "@supabase/ssr";
+import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
-import { MSG } from "@/lib/th";
+import { ACTION, MSG, TEXT } from "@/lib/th";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 declare global {
@@ -26,6 +27,7 @@ const banner = "fixed inset-x-3 z-40 flex items-center gap-3 rounded-2xl px-4 py
  */
 export function AppClient({ unread, userId }: { unread: number; userId: string | null }) {
   const router = useRouter();
+  const qc = useQueryClient();
   const pathname = usePathname();
   const [offline, setOffline] = useState(false);
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
@@ -123,7 +125,10 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
     let timer: ReturnType<typeof setTimeout> | undefined;
     const refreshSoon = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => router.refresh(), 600);
+      timer = setTimeout(() => {
+        qc.invalidateQueries();
+        router.refresh();
+      }, 600);
     };
     const channel = supabase.channel("team-changes");
     for (const table of ["tasks", "comments", "notifications", "checklist_items", "task_participants", "daily_updates", "help_requests"]) {
@@ -140,7 +145,7 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
       clearTimeout(timer);
       supabase.removeChannel(channel);
     };
-  }, [userId, router]);
+  }, [userId, router, qc]);
 
   // ---------- คีย์ลัด: N งานใหม่, / ค้นหา, G แล้ว M งานของฉัน, Esc ปิดแผง ----------
   useEffect(() => {
@@ -188,7 +193,7 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
       {notice?.path === pathname ? (
         <div role="status" className={`${banner} top-3 bg-pending-soft text-ink`}>
           <span className="flex-1">{notice.text}</span>
-          <button type="button" onClick={() => setNotice(null)} className="min-h-11 px-2 font-semibold">ปิด</button>
+          <button type="button" onClick={() => setNotice(null)} className="min-h-11 px-2 font-semibold">{ACTION.close}</button>
         </div>
       ) : null}
       {waiting ? (
@@ -203,7 +208,7 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
       {install && !waiting ? (
         <div className={`${banner} bottom-[calc(96px+env(safe-area-inset-bottom))] bg-surface sm:bottom-5`}>
           <span className="flex-1">
-            {install === "ios" ? "ติดตั้งเป็นแอป: แตะปุ่มแชร์ แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”" : "ติดตั้งเป็นแอปเพื่อเปิดเร็วและรับแจ้งเตือน"}
+            {install === "ios" ? TEXT.installBannerIos : TEXT.installBanner}
           </span>
           {install === "android" ? (
             <button
@@ -215,10 +220,10 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
                 setInstall(null);
               }}
             >
-              ติดตั้งแอป
+              {ACTION.install}
             </button>
           ) : null}
-          <button type="button" aria-label="ปิด" onClick={dismissInstall} className="size-11 text-ink-3">×</button>
+          <button type="button" aria-label={ACTION.close} onClick={dismissInstall} className="size-11 text-ink-3">×</button>
         </div>
       ) : null}
     </>

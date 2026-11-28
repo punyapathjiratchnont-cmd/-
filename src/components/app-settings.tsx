@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { savePushSubscription, sendTestPush } from "@/app/work/actions";
 import { isIosSafari } from "@/components/app-client";
 import { buttonClass, secondaryButtonClass } from "@/components/ui-classes";
+import { ACTION, SECTION, TEXT } from "@/lib/th";
 
 const toKey = (base64: string) => {
   const raw = atob((base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
@@ -39,10 +40,10 @@ export function AppSettings() {
     start(async () => {
       setMessage("");
       const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-      if (!key) return setMessage("ระบบแจ้งเตือนยังไม่ได้ตั้งค่า");
+      if (!key) return setMessage(TEXT.pushNotConfigured);
       const result = await Notification.requestPermission();
       setPermission(result);
-      if (result !== "granted") return setMessage("ไม่ได้รับอนุญาต เปิดได้ที่การตั้งค่าของเบราว์เซอร์");
+      if (result !== "granted") return setMessage(TEXT.pushDenied);
       const reg = await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(key) }));
       const json = sub.toJSON();
@@ -54,9 +55,9 @@ export function AppSettings() {
   return (
     <>
       <section className={box}>
-        <h2 className="text-base font-bold">ติดตั้งแอป</h2>
+        <h2 className="text-base font-bold">{SECTION.install}</h2>
         {standalone ? (
-          <p className="text-sm text-done">ติดตั้งแล้ว</p>
+          <p className="text-sm text-done">{TEXT.installed}</p>
         ) : installable ? (
           <button
             type="button"
@@ -67,26 +68,26 @@ export function AppSettings() {
               setInstallable(false);
             }}
           >
-            ติดตั้งแอป
+            {ACTION.install}
           </button>
         ) : ios ? (
-          <p className="text-sm">แตะปุ่มแชร์ของ Safari แล้วเลือก “เพิ่มไปยังหน้าจอโฮม” (iOS 16.4 ขึ้นไป)</p>
+          <p className="text-sm">{TEXT.iosInstall}</p>
         ) : (
-          <p className="text-sm text-ink-2">เปิดด้วย Chrome, Edge หรือ Safari แล้วใช้เมนู “ติดตั้งแอป / เพิ่มไปยังหน้าจอหลัก”</p>
+          <p className="text-sm text-ink-2">{TEXT.otherInstall}</p>
         )}
       </section>
 
       <section className={box}>
-        <h2 className="text-base font-bold">แจ้งเตือนบนเครื่องนี้</h2>
+        <h2 className="text-base font-bold">{SECTION.push}</h2>
         <p className="text-sm text-ink-2">
-          จะได้รับเมื่อมีคนมอบงาน ขอเลื่อน ส่งตรวจ สะกิด ขอให้ช่วย พูดถึงคุณ และเตือนงานใกล้ครบกำหนด
+          {TEXT.pushIntro}
         </p>
         {permission === "unsupported" ? (
-          <p className="text-sm">{ios && !standalone ? "บน iPhone ต้องติดตั้งแอปก่อน จึงจะเปิดการแจ้งเตือนได้" : "เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน"}</p>
+          <p className="text-sm">{ios && !standalone ? TEXT.pushIosFirst : TEXT.pushUnsupported}</p>
         ) : (
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={pending} onClick={enablePush} className={buttonClass}>
-              {permission === "granted" ? "เชื่อมเครื่องนี้อีกครั้ง" : "เปิดการแจ้งเตือน"}
+              {permission === "granted" ? ACTION.reconnectPush : ACTION.enablePush}
             </button>
             {permission === "granted" ? (
               <button
@@ -100,7 +101,7 @@ export function AppSettings() {
                   })
                 }
               >
-                ส่งแจ้งเตือนทดสอบ
+                {ACTION.testPush}
               </button>
             ) : null}
           </div>

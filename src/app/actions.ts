@@ -3,6 +3,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { safePath } from "@/lib/safe-path";
+import { parseForm } from "@/lib/schemas";
+import { ERR, MSG } from "@/lib/th";
 import { createClient } from "@/lib/supabase/server";
 
 export type FormState = { error?: string; message?: string };
@@ -14,17 +16,20 @@ async function callbackUrl(next: string): Promise<string> {
 }
 
 export async function signInWithEmail(_prev: FormState, formData: FormData): Promise<FormState> {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  if (!email.includes("@")) return { error: "ใส่อีเมลให้ถูกต้องก่อนนะ" };
+  const parsed = parseForm("login", formData);
+  if (!parsed.ok) return { error: parsed.error };
+  const email = parsed.data.email.toLowerCase();
+  const displayName = String(formData.get("name") ?? "").trim().slice(0, 80);
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { emailRedirectTo: await callbackUrl(safePath(formData.get("callbackUrl"))) },
+    options: {
+      emailRedirectTo: await callbackUrl(safePath(parsed.data.callbackUrl)),
+      ...(displayName ? { data: { full_name: displayName } } : {}),
+    },
   });
-  if (error) {
-    return { error: error.status === 429 ? "ส่งบ่อยเกินไป รอสักครู่แล้วลองใหม่" : "ส่งลิงก์ไม่สำเร็จ ลองใหม่อีกครั้ง" };
-  }
-  return { message: `ส่งลิงก์ไปที่ ${email} แล้ว เปิดลิงก์ด้วยเบราว์เซอร์นี้นะ` };
+  if (error) return { error: error.status === 429 ? ERR.rateLimited : ERR.sendFailed };
+  return { message: MSG.loginLinkSent(email) };
 }
 
 export async function signInWithGoogle(formData: FormData) {

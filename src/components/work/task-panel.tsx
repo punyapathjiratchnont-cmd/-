@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { PAGE, TEXT } from "@/lib/th";
 
 const QUERY = "(min-width: 640px)";
 const subscribe = (cb: () => void) => {
@@ -26,8 +27,8 @@ export function TaskPanel({ children }: { children: ReactNode }) {
         }
       >
         {desktop ? null : <span aria-hidden="true" className="mx-auto mb-3 h-1.5 w-10 shrink-0 rounded-full bg-line" />}
-        <SheetTitle className="sr-only">รายละเอียดงาน</SheetTitle>
-        <SheetDescription className="sr-only">กด Esc หรือแตะนอกแผงเพื่อปิด</SheetDescription>
+        <SheetTitle className="sr-only">{PAGE.task.title}</SheetTitle>
+        <SheetDescription className="sr-only">{TEXT.closePanel}</SheetDescription>
         <div className="flex flex-col gap-[18px]">{children}</div>
       </SheetContent>
     </Sheet>

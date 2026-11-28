@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { IBM_Plex_Sans_Thai } from "next/font/google";
 import { AuthNav, AuthNavFallback } from "@/components/auth-nav";
 import { NavLoader } from "@/components/nav-loader";
 import { QueryProvider } from "@/components/query-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { APP } from "@/lib/th";
 import { ReminderWatcher } from "@/components/reminder-watcher";
 import { getOptionalUser } from "@/lib/auth";
 import { AUTH_ENABLED, GUEST_KEY } from "@/lib/supabase/config";
@@ -22,13 +22,14 @@ const SETTINGS_SCRIPT = `try{var s=JSON.parse(localStorage.getItem("calender:set
 
 export const metadata: Metadata = {
   title: "Calender",
-  description: "ปฏิทินรายเดือน + รายการงาน (to-do list) ในที่เดียว",
+  description: APP.description,
   applicationName: "Calender",
   icons: {
-    icon: [{ url: "/icons/192", sizes: "192x192", type: "image/png" }],
-    apple: [{ url: "/icons/180", sizes: "180x180", type: "image/png" }],
+    icon: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+    shortcut: [{ url: "/icon-192.png", type: "image/png" }],
+    apple: [{ url: "/icon-180.png", sizes: "180x180", type: "image/png" }],
   },
-  appleWebApp: { capable: true, title: "งานทีม", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: APP.short, statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
@@ -57,15 +58,11 @@ export default function RootLayout({ children, panel }: LayoutProps<"/">) {
         <QueryProvider>
         {/* จอคอม: แถบข้างซ้าย / มือถือ: หัวเรื่องบางๆ + แถบเมนูล่าง (อยู่ใน MainNav) */}
         <aside className="flex shrink-0 items-center justify-between gap-5 px-5 py-3 sm:sticky sm:top-0 sm:h-dvh sm:w-[232px] sm:flex-col sm:items-stretch sm:justify-start sm:border-r sm:border-line sm:bg-surface sm:px-4 sm:py-6">
-          <Link href="/" className="flex items-center gap-2.5 sm:px-2">
-            <span className="flex size-8 items-center justify-center rounded-[10px] bg-brand font-bold text-white">C</span>
-            <span className="text-[15px] font-bold">Calender</span>
-          </Link>
           <Suspense fallback={null}>
             <NavLoader />
           </Suspense>
           {AUTH_ENABLED ? (
-            <div className="sm:mt-auto">
+            <div className="ml-auto sm:ml-0 sm:mt-auto">
               <Suspense fallback={<AuthNavFallback />}>
                 <AuthNav />
               </Suspense>

@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { groupClass } from "@/components/team-ui";
+import { ACTION } from "@/lib/th";
 
 const PAGE = 50;
 
@@ -13,7 +14,7 @@ export function ShowMore({ items }: { items: ReactNode[] }) {
       <div className={groupClass}>{items.slice(0, shown)}</div>
       {items.length > shown ? (
         <button type="button" onClick={() => setShown(shown + PAGE)} className="min-h-11 rounded-[12px] bg-surface text-sm font-semibold text-brand">
-          แสดงเพิ่ม ({items.length - shown} งาน)
+          {ACTION.showMore(items.length - shown)}
         </button>
       ) : null}
     </>

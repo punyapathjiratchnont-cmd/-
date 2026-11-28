@@ -1,5 +1,5 @@
 // ชนิดข้อมูลและข้อความของงานทีม (ใช้ได้ทั้งฝั่ง server และ client)
-import { PRIORITY, REPEAT, STATUS, TASK_TYPE } from "@/lib/th";
+import { PRIORITY, REPEAT, STATUS, TASK_TYPE, TEXT } from "@/lib/th";
 import type { Priority, Repeat } from "@/lib/tasks";
 
 export type Status = "pool" | "pending" | "todo" | "doing" | "review" | "done";
@@ -74,8 +74,8 @@ export function formatDay(key: string): string {
 }
 
 export function dueText(task: Pick<TeamTask, "due_date" | "due_time">, today: string): string {
-  if (!task.due_date) return "ไม่มีกำหนด";
-  const day = task.due_date === today ? "วันนี้" : formatDay(task.due_date);
+  if (!task.due_date) return TEXT.dueNone;
+  const day = task.due_date === today ? TEXT.dueToday : formatDay(task.due_date);
   return task.due_time ? `${day} ${task.due_time.slice(0, 5)}` : day;
 }
 

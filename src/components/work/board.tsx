@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useOptimistic, useState, useTransition } from "react";
 import { setStatus } from "@/app/work/actions";
 import { Avatar } from "@/components/team-ui";
+import { patchTask, useAction } from "@/hooks/use-action";
+import { TEXT } from "@/lib/th";
 import { daysLate, dueText, STATUS_LABEL, STATUS_TONE, type Status, type TeamTask } from "@/lib/work";
 
 const COLUMNS: Status[] = ["pending", "todo", "doing", "review", "done"];
@@ -24,29 +25,17 @@ export function Board({
   colors: Record<string, string>;
   progress: Record<string, { done: number; total: number }>;
 }) {
-  const [shown, move] = useOptimistic(tasks, (all, next: { id: string; status: Status }) =>
-    all.map((t) => (t.id === next.id ? { ...t, status: next.status } : t)),
-  );
-  const [error, setError] = useState("");
-  const [, startTransition] = useTransition();
+  const shown = tasks;
+  const move = useAction(setStatus, { optimistic: (qc, v) => patchTask(qc, String(v.id), { status: v.status as Status }) });
 
   const drop = (status: Status, id: string) => {
     const task = shown.find((t) => t.id === id);
     if (!task || task.status === status || !movable(status) || !movable(task.status)) return;
-    setError("");
-    startTransition(async () => {
-      move({ id, status });
-      const form = new FormData();
-      form.set("id", id);
-      form.set("status", status);
-      const result = await setStatus({}, form);
-      if (result.error) setError(result.error);
-    });
+    move.mutate({ id, status });
   };
 
   return (
     <div className="flex flex-col gap-2">
-      {error ? <p role="alert" className="text-[13px] font-medium text-danger">{error}</p> : null}
       <div className="grid auto-cols-[minmax(180px,1fr)] grid-flow-col gap-3 overflow-x-auto pb-2">
         {COLUMNS.map((status) => {
           const cards = shown.filter((t) => t.status === status);
@@ -78,10 +67,10 @@ export function Board({
                       <span>
                         {dueText(task, today)}
                         {progress[task.id] ? ` · ${progress[task.id].done}/${progress[task.id].total}` : ""}
-                        {daysLate(task, today) ? <span className="font-semibold text-danger"> · เลยมา {daysLate(task, today)} วัน</span> : null}
-                        {task.is_blocked ? <span className="font-semibold text-danger"> · ติดขัด</span> : null}
+                        {daysLate(task, today) ? <span className="font-semibold text-danger"> · {TEXT.late(daysLate(task, today))}</span> : null}
+                        {task.is_blocked ? <span className="font-semibold text-danger"> · {TEXT.blocked}</span> : null}
                       </span>
-                      {task.owner_id ? <Avatar name={names[task.owner_id] ?? "สมาชิก"} color={colors[task.owner_id]} /> : null}
+                      {task.owner_id ? <Avatar name={names[task.owner_id] ?? TEXT.member} color={colors[task.owner_id]} /> : null}
                     </span>
                   </span>
                 </Link>

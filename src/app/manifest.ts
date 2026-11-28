@@ -1,12 +1,13 @@
 import type { MetadataRoute } from "next";
+import { APP } from "@/lib/th";
 
 // ทำให้เว็บ "ติดตั้งเป็นแอป" ได้: มือถือ → เมนูเบราว์เซอร์ → เพิ่มลงหน้าจอหลัก / คอม → ไอคอนติดตั้งที่แถบที่อยู่
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/my",
-    name: "Calender — งานทีม",
-    short_name: "งานทีม",
-    description: "จัดงานทีมที่ทุกคนเท่ากัน มอบงาน ตอบรับ และอัปเดตประจำวัน",
+    name: APP.name,
+    short_name: APP.short,
+    description: APP.description,
     start_url: "/my",
     scope: "/",
     display: "standalone",
@@ -14,9 +15,9 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#2b3fd6",
     lang: "th",
     icons: [
-      { src: "/icons/192", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icons/512", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icons/512", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }

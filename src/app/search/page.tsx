@@ -1,21 +1,16 @@
+import { Prefetch } from "@/components/prefetch";
 import { SearchView } from "@/components/work/search-view";
-import { NeedProject, WorkShell } from "@/components/work/work-shell";
-import { todayKey } from "@/lib/work";
-import { loadWork } from "@/lib/work-data";
+import { WorkShell } from "@/components/work/work-shell";
+import { PAGE } from "@/lib/th";
 
-export const metadata = { title: "ค้นหา | Calender" };
+export const metadata = { title: `${PAGE.search.title} | Calender` };
 
-export default function SearchPage() {
+export default function Page() {
   return (
-    <WorkShell title="ค้นหา" subtitle="ชื่องาน รายละเอียด ชื่อคน และป้ายกำกับ">
-      <Search />
+    <WorkShell title={PAGE.search.title} subtitle={PAGE.search.subtitle}>
+      <Prefetch next="/search" needs={[{ kind: "work" }]}>
+        <SearchView />
+      </Prefetch>
     </WorkShell>
   );
-}
-
-async function Search() {
-  const { user, projects, members, tasks, names, colors, progress } = await loadWork("/search");
-  if (!projects.length) return <NeedProject />;
-  const people = [...new Map(members.map((m) => [m.user_id, m.name]))].map(([id, name]) => ({ id, name }));
-  return <SearchView tasks={tasks} people={people} me={user.id} names={names} colors={colors} progress={progress} today={todayKey()} />;
 }

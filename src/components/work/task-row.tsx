@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/team-ui";
 import { QuickDone } from "@/components/work/quick-done";
-import { daysLate, dueText, STATUS_LABEL, STATUS_TONE, type TeamTask } from "@/lib/work";
+import { STATUS, TEXT } from "@/lib/th";
+import { daysLate, dueText, STATUS_TONE, type TeamTask } from "@/lib/work";
 
 /** แถวงานตาม Figma (M1/M5): แถบสีสถานะ ชื่อ ข้อมูลกำกับ และอวาตาร์หรือปุ่มทางขวา */
 export function TaskRow({
@@ -27,7 +28,7 @@ export function TaskRow({
 }) {
   const tone = STATUS_TONE[task.status];
   const late = daysLate(task, today);
-  const owner = task.owner_id ? (names[task.owner_id] ?? "สมาชิก") : null;
+  const owner = task.owner_id ? (names[task.owner_id] ?? TEXT.member) : null;
 
   return (
     <div className={`flex items-stretch ${late ? "bg-danger-soft" : "bg-surface"}`}>
@@ -40,13 +41,13 @@ export function TaskRow({
           {task.title}
         </p>
         <p className="mt-0.5 flex flex-wrap gap-x-1.5 text-[12px] text-ink-2">
-          <span className={`font-semibold ${tone.text}`}>{STATUS_LABEL[task.status]}</span>
+          <span className={`font-semibold ${tone.text}`}>{STATUS[task.status]}</span>
           <span>{dueText(task, today)}</span>
-          {late ? <span className="font-semibold text-danger">เลยมา {late} วัน</span> : null}
-          {task.priority === 1 ? <span className="font-semibold text-danger">สำคัญสูง</span> : null}
-          {task.is_blocked ? <span className="font-semibold text-danger">ติดขัด</span> : null}
-          {task.task_type !== "single" ? <span className="font-semibold text-brand">งานร่วม</span> : null}
-          {progress ? <span>{task.task_type === "single" ? "งานย่อย " : "คืบหน้า "}{progress.done}/{progress.total}</span> : null}
+          {late ? <span className="font-semibold text-danger">{TEXT.late(late)}</span> : null}
+          {task.priority === 1 ? <span className="font-semibold text-danger">{TEXT.highPriority}</span> : null}
+          {task.is_blocked ? <span className="font-semibold text-danger">{TEXT.blocked}</span> : null}
+          {task.task_type !== "single" ? <span className="font-semibold text-brand">{TEXT.shared}</span> : null}
+          {progress ? <span>{task.task_type === "single" ? TEXT.subtaskProgress : TEXT.progress}{progress.done}/{progress.total}</span> : null}
           {project ? <span>· {project}</span> : null}
           {task.labels.map((l) => (
             <span key={l}>@{l}</span>

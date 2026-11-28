@@ -113,7 +113,7 @@ npm start        # รัน build ที่ได้
 ### ตั้งค่า
 
 1. `.env.local` ดูชื่อตัวแปรใน `.env.example` (กุญแจ Push สร้างไว้แล้วในเครื่องนี้)
-2. รันไฟล์ใน `supabase/migrations/` ตามลำดับชื่อไฟล์ ใน SQL Editor ไฟล์ละครั้ง
+2. รันไฟล์ใน `supabase/migrations/` ตามลำดับชื่อไฟล์ ใน SQL Editor ไฟล์ละครั้ง (โปรเจกต์ปัจจุบัน: เหลือแค่ `supabase/run-now.sql`)
 3. Authentication → URL Configuration: Site URL + Redirect URLs `http://localhost:3000/**` (และโดเมนจริงเมื่อขึ้น Vercel)
 4. Push และอีเมล: ใส่ `SUPABASE_SECRET_KEY` (Project Settings → API Keys → Secret) ฝั่งเซิร์ฟเวอร์เท่านั้น
    อีเมลสำรองใช้ Resend: `RESEND_API_KEY`, `EMAIL_FROM`
@@ -147,11 +147,17 @@ npm start        # รัน build ที่ได้
 
 คู่มือ 27 พ.ย. 2026 มาก่อนสเปกเดิม (ไม่ทำ LINE, แจ้งเตือนใช้กระดิ่ง + Web Push + อีเมล)
 
+### โครงสร้างตามคู่มือ
+
+- ข้อมูล: `src/lib/queries.ts` ดึงข้อมูลชุดเดียว เซิร์ฟเวอร์ดึงไว้ก่อน (`components/prefetch.tsx`) แล้ว TanStack Query ในเบราว์เซอร์อัปเดตต่อ (Realtime สั่งดึงใหม่)
+- ฟอร์ม: `components/zform.tsx` (React Hook Form) ตรวจด้วย schema ใน `src/lib/schemas.ts` ชุดเดียวกับ Server Actions
+- กดปุ่ม: `hooks/use-action.ts` เปลี่ยนในแคชทันที ไม่สำเร็จย้อนกลับ + "ลองใหม่"
+- ข้อความบนหน้าจอ: `src/lib/th.ts` ไฟล์เดียว (หน้า to-do ส่วนตัว/ปฏิทินเดิมใช้ `src/lib/i18n.ts`)
+- หน้าตา: shadcn/ui (`components/ui`) ผูกกับโทเคนสี Figma ใน `globals.css`
+
 ### ยังไม่ได้ทำ / ต่างจากคู่มือ
 
-- ข้อมูลยังโหลดฝั่งเซิร์ฟเวอร์ (Server Components) TanStack Query ใช้กับการกดปุ่ม: เปลี่ยนทันที ลองใหม่เมื่อเน็ตหลุด
-- React Hook Form + Zod ใช้กับกล่องขอเลื่อน/ปฏิเสธ/ตรวจงาน ฟอร์มอื่นยังเป็นฟอร์มธรรมดาที่ตรวจด้วย Zod ฝั่งเซิร์ฟเวอร์
-- คำศัพท์ที่ใช้ซ้ำรวมอยู่ใน `src/lib/th.ts` ข้อความเฉพาะหน้ายังอยู่ในไฟล์ของหน้านั้น
 - ปิด/เปิดประเภทแจ้งเตือนมีผลกับ Push เท่านั้น กระดิ่งเก็บทุกเรื่อง
 - มุมมองที่บันทึกเก็บในเครื่อง ไม่ข้ามอุปกรณ์
 - ยังไม่ได้ทดสอบ Lighthouse (ต้องขึ้น HTTPS ก่อน)
+- ปุ่ม Google ในหน้าเข้าสู่ระบบเป็นฟอร์มธรรมดา เพราะต้องพาไปหน้า Google

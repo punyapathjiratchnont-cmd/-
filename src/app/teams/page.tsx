@@ -1,23 +1,23 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { createTeam } from "@/app/teams/actions";
-import { ActionForm } from "@/components/form-ui";
-import { buttonClass, inputClass } from "@/components/ui-classes";
 import { Paper } from "@/components/paper";
 import { Avatar, groupClass, rowClass, sectionTitleClass } from "@/components/team-ui";
+import { ZForm } from "@/components/zform";
 import { requireProfile } from "@/lib/profile";
 import { AUTH_ENABLED } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
+import { ACTION, ERR, FIELD, PAGE, SECTION, TEXT } from "@/lib/th";
 
-export const metadata = { title: "ทีม | Calender" };
+export const metadata = { title: `${PAGE.teams.title} | Calender` };
 
 export default function TeamsPage() {
   return (
     <Paper>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-[18px]">
-        <h1 className="text-[30px] font-bold leading-[44px]">ทีมของฉัน</h1>
+        <h1 className="text-[30px] font-bold leading-[44px]">{PAGE.teams.title}</h1>
         <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-subtle" />}>
           <Teams />
         </Suspense>
@@ -29,9 +29,8 @@ export default function TeamsPage() {
 async function Teams() {
   if (!AUTH_ENABLED) redirect("/login");
   await requireProfile("/teams");
-  const supabase = await createClient();
-  const teams = await supabase.from("teams").select("id, name").order("created_at");
-  if (teams.error) throw new Error("โหลดรายการทีมไม่สำเร็จ");
+  const teams = await (await createClient()).from("teams").select("id, name").order("created_at");
+  if (teams.error) throw new Error(ERR.load);
 
   return (
     <>
@@ -48,15 +47,18 @@ async function Teams() {
           ))}
         </ul>
       ) : (
-        <p className="text-[13px] text-ink-2">ยังไม่มีทีม สร้างทีมใหม่ หรือขอลิงก์เชิญจากเพื่อน</p>
+        <p className="text-[13px] text-ink-2">{TEXT.noTeams}</p>
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className={sectionTitleClass}>สร้างทีมใหม่</h2>
-        <ActionForm action={createTeam} className="flex flex-col gap-2 sm:flex-row">
-          <input name="name" required maxLength={80} aria-label="ชื่อทีม" placeholder="ชื่อทีม" className={inputClass} />
-          <button type="submit" className={`${buttonClass} shrink-0`}>สร้างทีม</button>
-        </ActionForm>
+        <h2 className={sectionTitleClass}>{SECTION.createTeam}</h2>
+        <ZForm
+          schema="createTeam"
+          action={createTeam}
+          layout="inline"
+          fields={[{ name: "name", label: FIELD.teamName, placeholder: FIELD.teamName, hideLabel: true, maxLength: 80 }]}
+          submit={ACTION.createTeam}
+        />
       </section>
     </>
   );

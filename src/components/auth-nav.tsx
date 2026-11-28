@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { signOutAction } from "@/app/actions";
 import { getOptionalUser } from "@/lib/auth";
+import { ACTION } from "@/lib/th";
 
 /** อ่าน session ตอน request → ต้องครอบด้วย <Suspense> เสมอ (ดู layout.tsx) */
 export async function AuthNav() {
@@ -12,7 +13,7 @@ export async function AuthNav() {
         href="/login"
         className="block rounded-[10px] bg-brand px-4 py-2 text-center text-sm font-semibold text-white hover:opacity-90"
       >
-        เข้าสู่ระบบ
+        {ACTION.login}
       </Link>
     );
   }
@@ -24,7 +25,7 @@ export async function AuthNav() {
         title={user.email}
         className="w-full rounded-[10px] bg-subtle px-4 py-2 text-sm font-semibold hover:opacity-80"
       >
-        ออกจากระบบ
+        {ACTION.logout}
       </button>
     </form>
   );

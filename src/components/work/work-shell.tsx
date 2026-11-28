@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { Paper } from "@/components/paper";
@@ -32,11 +31,3 @@ export function TodayLabel() {
   );
 }
 
-/** ยังไม่มีทีมหรือโปรเจกต์ → พาไปสร้างก่อน */
-export function NeedProject() {
-  return (
-    <p className="text-[15px]">
-      ยังไม่มีโปรเจกต์ <Link href="/teams" className="font-semibold text-brand underline">ไปสร้างทีมและโปรเจกต์</Link> ก่อนเพิ่มงาน
-    </p>
-  );
-}

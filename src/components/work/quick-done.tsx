@@ -1,50 +1,39 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { setStatus } from "@/app/work/actions";
-import { ACTION } from "@/lib/th";
+import { patchTask, useAction } from "@/hooks/use-action";
+import { ACTION, MSG, STATUS } from "@/lib/th";
 import { showToast } from "@/lib/toast";
 import type { Status } from "@/lib/work";
 
 /**
  * ติ๊กจบงานจากแถวด้วยแตะเดียว (มีผู้ตรวจ = ส่งตรวจ) เปลี่ยนทันทีแล้วให้ "เลิกทำ" ได้
- * บันทึกไม่สำเร็จ: ย้อนกลับและมีปุ่มลองใหม่
+ * บันทึกไม่สำเร็จ: ย้อนกลับและมีปุ่มลองใหม่ (ใน useAction)
  */
 export function QuickDone({ id, status, title, review, repeat }: { id: string; status: Status; title: string; review: boolean; repeat: boolean }) {
   const [checked, setChecked] = useState(false);
-  const [, start] = useTransition();
   const target: Status = review ? "review" : "done";
-
-  const send = (to: Status) => {
-    const form = new FormData();
-    form.set("id", id);
-    form.set("status", to);
-    return setStatus({}, form);
-  };
-
-  const run = () => {
-    setChecked(true);
-    start(async () => {
-      const result = await send(target);
-      if (result.error) {
-        setChecked(false);
-        showToast({ text: result.error, tone: "error", action: { label: ACTION.retry, run } });
-        return;
-      }
+  const undo = useAction(setStatus, { optimistic: (qc) => patchTask(qc, id, { status }) });
+  const done = useAction(setStatus, {
+    optimistic: (qc) => {
+      setChecked(true);
+      if (!repeat) patchTask(qc, id, { status: target });
+    },
+    onDone: () =>
       showToast({
-        text: review ? `ส่งตรวจ "${title}" แล้ว` : repeat ? `เสร็จรอบนี้ เลื่อนไปรอบถัดไปแล้ว` : `เสร็จ "${title}" แล้ว`,
+        text: review ? MSG.sentReview(title) : repeat ? MSG.repeated : MSG.doneTask(title),
         // งานทำซ้ำเลื่อนวันไปแล้ว ย้อนด้วยปุ่มนี้ไม่ได้
-        action: repeat ? undefined : { label: ACTION.undo, run: () => void send(status) },
-      });
-    });
-  };
+        action: repeat ? undefined : { label: ACTION.undo, run: () => undo.mutate({ id, status }) },
+      }),
+  });
 
   return (
     <button
       type="button"
-      onClick={run}
-      disabled={checked}
-      aria-label={review ? `ส่งตรวจ ${title}` : `ทำเสร็จ ${title}`}
+      onClick={() => done.mutate({ id, status: target })}
+      disabled={checked && done.isPending}
+      aria-label={review ? `${ACTION.sendReview} ${title}` : `${STATUS.done} ${title}`}
       className="flex w-11 shrink-0 items-center justify-center"
     >
       <span
