@@ -149,6 +149,292 @@ body {
   outline-offset: 2px;
 }
 
+/* ---- อนิเมชันเจ้าเป็ดและ UI หน้าเข้าสู่ระบบ ---- */
+@keyframes duck-card-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.95);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes duck-stagger {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes duck-peek-in {
+  0% {
+    transform: translateY(58px) scale(0.94);
+    opacity: 0;
+  }
+  65% {
+    transform: translateY(-6px) scale(1.02);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes duck-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(1.8deg);
+  }
+}
+
+@keyframes duck-blink {
+  0%,
+  44%,
+  48%,
+  52%,
+  100% {
+    transform: scaleY(1);
+  }
+  46%,
+  50% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes duck-tuft {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes duck-squish {
+  0% {
+    transform: scale(1, 1);
+  }
+  25% {
+    transform: scale(1.11, 0.87) translateY(5px);
+  }
+  55% {
+    transform: scale(0.94, 1.07) translateY(-6px);
+  }
+  80% {
+    transform: scale(1.03, 0.98);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes duck-beak-quack {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  30% {
+    transform: scaleY(1.26) translateY(2px);
+  }
+  60% {
+    transform: scaleY(0.92);
+  }
+  80% {
+    transform: scaleY(1.18) translateY(1px);
+  }
+}
+
+@keyframes duck-sparkle {
+  0%,
+  100% {
+    transform: scale(0.75) rotate(0deg);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.22) rotate(18deg);
+    opacity: 1;
+  }
+}
+
+@keyframes duck-blob-float {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(4px, -7px) scale(1.05);
+  }
+}
+
+@keyframes duck-halo {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.14;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.28;
+  }
+}
+
+@keyframes duck-quack-bubble {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.7);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -4px) scale(1.06);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -10px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -20px) scale(0.9);
+  }
+}
+
+@keyframes duck-particle {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.5) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx, 0px), var(--dy, -48px)) scale(1.25) rotate(var(--rot, 24deg));
+  }
+}
+
+@keyframes duck-shine {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+
+.duck-card-enter {
+  animation: duck-card-enter 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.duck-stagger-1 {
+  animation: duck-stagger 380ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+
+.duck-stagger-2 {
+  animation: duck-stagger 380ms cubic-bezier(0.22, 1, 0.36, 1) 130ms both;
+}
+
+.duck-stagger-3 {
+  animation: duck-stagger 380ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
+}
+
+.duck-peek-in {
+  animation: duck-peek-in 560ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.duck-bob {
+  animation: duck-bob 3.2s ease-in-out infinite;
+}
+
+.duck-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: duck-blink 4.2s ease-in-out infinite;
+}
+
+.duck-tuft {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: duck-tuft 2.4s ease-in-out infinite;
+}
+
+.duck-squish {
+  animation: duck-squish 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.duck-beak-quack {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: duck-beak-quack 420ms ease-in-out;
+}
+
+.duck-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: duck-sparkle 2.4s ease-in-out infinite;
+}
+
+.duck-sparkle-delay {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: duck-sparkle 2.8s ease-in-out 0.9s infinite;
+}
+
+.duck-blob-1 {
+  animation: duck-blob-float 5.5s ease-in-out infinite;
+}
+
+.duck-blob-2 {
+  animation: duck-blob-float 4.6s ease-in-out 0.8s infinite;
+}
+
+.duck-blob-3 {
+  animation: duck-blob-float 6.2s ease-in-out 1.4s infinite;
+}
+
+.duck-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: duck-halo 3.4s ease-in-out infinite;
+}
+
+.duck-quack-bubble {
+  animation: duck-quack-bubble 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.duck-particle {
+  animation: duck-particle 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.duck-btn-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.duck-btn-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: translateX(-140%) skewX(-20deg);
+  pointer-events: none;
+}
+
+.duck-btn-shine:hover::after {
+  animation: duck-shine 650ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
