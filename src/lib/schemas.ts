@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isRealBirthDate, isRealName, isRealPhone, isRealSchool } from "@/lib/card-rules";
 import { ERR } from "@/lib/th";
 
 // กติกาฟอร์มชุดเดียว ใช้ตรวจทั้งในเบราว์เซอร์ (React Hook Form) และบนเซิร์ฟเวอร์ (Server Actions)
@@ -76,18 +77,16 @@ export const FORMS = {
   join: z.object({ token: z.string().regex(/^[a-f0-9]{32}$/, { error: ERR.inviteDead }) }),
   // บัตรสมาชิก: บังคับกรอกทุกช่องรวมรูป
   profile: z.object({
-    name: name80,
-    birthDate: z.iso
-      .date({ error: ERR.needBirthDate })
-      .refine((v) => v >= "1900-01-01" && v <= new Date().toISOString().slice(0, 10), { error: ERR.badBirthDate }),
+    name: required(80, ERR.needName).refine(isRealName, { error: ERR.badName }),
+    birthDate: z.iso.date({ error: ERR.needBirthDate }).refine(isRealBirthDate, { error: ERR.badBirthDate }),
     gender: z.enum(["male", "female", "other", "unspecified"], { error: ERR.needGender }),
     phone: z
       .string({ error: ERR.badPhone })
-      .transform((v) => v.replace(/[\s-]/g, ""))
-      .pipe(z.string().regex(/^0\d{8,9}$/, { error: ERR.badPhone })),
-    school: required(120, ERR.needSchool),
+      .refine(isRealPhone, { error: ERR.badPhone })
+      .transform((v) => v.replace(/[s-]/g, "")),
+    school: required(120, ERR.needSchool).refine(isRealSchool, { error: ERR.badSchool }),
     photo: z.literal("yes", { error: ERR.needPhoto }),
-    color: z.enum(["brand", "done", "pending", "todo"]),
+    cardColor: z.enum(["purple", "red", "green", "sky", "yellow", "navy", "orange"]),
     next: text(500),
   }),
 

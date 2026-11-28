@@ -445,3 +445,66 @@ body {
   pointer-events: none;
   opacity: 0.5;
 }
+
+/* ---- บัตรสมาชิก: เข้าฉาก / ประทับตรา / ลอย-หมุน-เปลี่ยนสี / ประกาย ---- */
+@keyframes card-in {
+  0% { opacity: 0; transform: translateY(40px) rotate(-4deg) scale(0.94); }
+  60% { opacity: 1; transform: translateY(-6px) rotate(1deg) scale(1.01); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes card-title-in {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes card-field-in {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes card-thud {
+  0%, 100% { transform: none; }
+  20% { transform: translateY(6px) scale(0.985); }
+  40% { transform: translateY(-3px) rotate(-0.6deg); }
+  60% { transform: translateY(2px) rotate(0.4deg); }
+  80% { transform: translateY(-1px); }
+}
+@keyframes card-spin {
+  0% { transform: none; }
+  18% { transform: translateY(-34px) scale(1.05) rotateY(0deg); }
+  70% { transform: translateY(-40px) scale(1.07) rotateY(360deg); }
+  84% { transform: translateY(6px) scale(0.99) rotateY(370deg); }
+  100% { transform: rotateY(360deg); }
+}
+@keyframes stamp-drop {
+  0% { opacity: 0; transform: translate(-50%, -50%) translateY(-90px) scale(2.8) rotate(-34deg); }
+  55% { opacity: 1; transform: translate(-50%, -50%) scale(0.88) rotate(-12deg); }
+  72% { transform: translate(-50%, -50%) scale(1.08) rotate(-12deg); }
+  100% { opacity: 0.92; transform: translate(-50%, -50%) scale(1) rotate(-12deg); }
+}
+@keyframes stamp-ring {
+  0% { opacity: 0.7; transform: translate(-50%, -50%) scale(0.6); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.2); }
+}
+@keyframes card-burst {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.2); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); }
+}
+@keyframes photo-pop {
+  0% { transform: scale(0.7); opacity: 0; }
+  70% { transform: scale(1.06); opacity: 1; }
+  100% { transform: none; }
+}
+@keyframes picker-pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.12) rotate(-3deg); }
+  100% { transform: scale(1.06); }
+}
+.card-in { animation: card-in 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+.card-title-in { animation: card-title-in 0.5s ease-out both; }
+.card-field-in { animation: card-field-in 0.45s ease-out both; }
+.card-thud { animation: card-thud 0.5s ease-out 0.38s both; }
+.card-spin { animation: card-spin 1.6s cubic-bezier(0.55, -0.05, 0.3, 1.1) both; }
+.stamp-drop { animation: stamp-drop 0.55s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.stamp-ring { animation: stamp-ring 0.6s ease-out 0.3s both; }
+.card-burst { animation: card-burst 0.9s cubic-bezier(0.1, 0.8, 0.3, 1) both; }
+.photo-pop { animation: photo-pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.picker-pop { animation: picker-pop 0.3s ease-out both; }

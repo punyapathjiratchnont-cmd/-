@@ -1,12 +1,13 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import type { FormState } from "@/app/actions";
 import { getCurrentUser } from "@/lib/auth";
-import { safePath } from "@/lib/safe-path";
 import { parseForm } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { ERR } from "@/lib/th";
+
+/** สีอวาตาร์ในทีม (4 โทน) ตามสีบัตรที่เลือก */
+const AVATAR_OF = { purple: "brand", red: "todo", green: "done", sky: "brand", yellow: "pending", navy: "brand", orange: "pending" } as const;
 
 /** บันทึกบัตรสมาชิก: ข้อมูลส่วนตัวเก็บใน profile_details (เจ้าของเห็นคนเดียว) แล้วจึงเปิดใช้บัญชี */
 export async function saveProfile(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -27,6 +28,7 @@ export async function saveProfile(_prev: FormState, formData: FormData): Promise
       gender: d.gender,
       phone: d.phone,
       school: d.school,
+      card_color: d.cardColor,
       photo_path: `${user.id}/photo.jpg`,
       updated_at: new Date().toISOString(),
     },
@@ -39,8 +41,9 @@ export async function saveProfile(_prev: FormState, formData: FormData): Promise
 
   const { error } = await supabase
     .from("profiles")
-    .update({ display_name: d.name, avatar_color: d.color, onboarded_at: new Date().toISOString() })
+    .update({ display_name: d.name, avatar_color: AVATAR_OF[d.cardColor], onboarded_at: new Date().toISOString() })
     .eq("id", user.id);
   if (error) return { error: error.code === "23514" ? ERR.needName : ERR.generic };
-  redirect(safePath(d.next));
+  // ไม่ redirect ที่นี่: หน้าเว็บเล่นอนิเมชันออกบัตรให้จบก่อนแล้วพาไปหน้าถัดไปเอง
+  return { message: "ok" };
 }

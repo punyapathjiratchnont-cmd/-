@@ -1,3 +1,4 @@
+-- รันไฟล์นี้ไฟล์เดียวใน SQL Editor (บัตรสมาชิก + สีบัตร + ดักข้อมูลมั่ว) รันซ้ำได้ไม่ error
 -- บัตรสมาชิก: ข้อมูลส่วนตัวของผู้ใช้ (เห็นได้เฉพาะเจ้าของ ไม่ใช่เพื่อนร่วมทีม) และรูปใน Storage ส่วนตัว
 -- เขียนให้รันซ้ำได้
 
@@ -38,3 +39,25 @@ begin
 end $$;
 
 notify pgrst, 'reload schema';
+
+-- สีบัตรสมาชิกที่ผู้ใช้เลือกตอนออกบัตร (รันซ้ำได้)
+alter table public.profile_details
+  add column if not exists card_color text not null default 'green'
+    constraint profile_details_card_color check (card_color in ('purple', 'red', 'green', 'sky', 'yellow', 'navy', 'orange'));
+grant insert (card_color), update (card_color) on public.profile_details to authenticated;
+notify pgrst, 'reload schema';
+
+-- ดักข้อมูลมั่วในบัตรที่ฐานข้อมูลอีกชั้น (หน้าเว็บตรวจละเอียดกว่า) รันซ้ำได้
+alter table public.profile_details drop constraint if exists profile_details_phone_check;
+alter table public.profile_details drop constraint if exists profile_details_real_phone;
+alter table public.profile_details add constraint profile_details_real_phone check (
+  (phone ~ '^0[689][0-9]{8}$' or phone ~ '^0[2-7][0-9]{7}$')
+  and phone !~ '([0-9])\1{5,}'
+);
+alter table public.profile_details drop constraint if exists profile_details_school_check;
+alter table public.profile_details drop constraint if exists profile_details_real_school;
+alter table public.profile_details add constraint profile_details_real_school check (
+  char_length(btrim(school)) between 3 and 120 and school ~ '[A-Za-zก-๏].*[A-Za-zก-๏].*[A-Za-zก-๏]'
+);
+notify pgrst, 'reload schema';
+
