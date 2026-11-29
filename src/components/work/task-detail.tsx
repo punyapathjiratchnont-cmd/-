@@ -16,13 +16,14 @@ import {
 import { Avatar, groupClass, rowClass, sectionTitleClass } from "@/components/team-ui";
 import { ActionButton, ZForm } from "@/components/zform";
 import { Attachments } from "@/components/work/attachments";
-import { ClaimButton, PostponeAnswer, RespondButtons, ReviewButtons } from "@/components/work/respond-actions";
+import { ClaimButton, PostponeAnswer, RespondButtons } from "@/components/work/respond-actions";
+import { ReviewPanel } from "@/components/work/review-panel";
 import { TaskCollab } from "@/components/work/task-collab";
 import { patchTask } from "@/hooks/use-action";
 import { useTask, useWork } from "@/hooks/use-work";
 import type { TaskEvent } from "@/lib/queries";
 import { qk, type TaskData } from "@/lib/queries";
-import { ACTION, FIELD, HISTORY, PAGE, PRIORITY, REPEAT, SECTION, STATUS, TASK_TYPE, TEXT } from "@/lib/th";
+import { ACTION, FIELD, HISTORY, PAGE, REVIEW, PRIORITY, REPEAT, SECTION, STATUS, TASK_TYPE, TEXT } from "@/lib/th";
 import { dueText, formatDay, STATUS_TONE, todayKey, type Status } from "@/lib/work";
 
 const when = (iso: string) =>
@@ -53,8 +54,8 @@ function describe(e: TaskEvent, person: (id: string | null) => string): string {
     repeat: () => HISTORY.repeat,
     blocked: () => (e.to_value === "true" ? HISTORY.blockedOn : HISTORY.blockedOff),
     reviewer: () => (e.to_value ? HISTORY.reviewer(person(e.to_value)) : HISTORY.reviewerRemoved),
-    approved: () => HISTORY.approved,
-    changes_requested: () => HISTORY.changes + note,
+    approved: () => HISTORY.approved + (e.to_value ? REVIEW.round(e.to_value) : "") + note,
+    changes_requested: () => HISTORY.changes + (e.to_value ? REVIEW.round(e.to_value) : "") + note,
     item_added: () => HISTORY.itemAdded + note,
     item_removed: () => HISTORY.itemRemoved + note,
     item_done: () => HISTORY.itemDone + note,
@@ -65,6 +66,8 @@ function describe(e: TaskEvent, person: (id: string | null) => string): string {
     part_done: () => HISTORY.partDone,
     part_undone: () => HISTORY.partUndone,
     repeated: () => HISTORY.repeated(day(e.to_value)),
+    note: () => HISTORY.sharedNote,
+    coordinator_request: () => HISTORY.coordinatorRequest,
   };
   return map[e.type]?.() ?? e.type;
 }
@@ -131,7 +134,17 @@ export function TaskDetail({ id, panel = false }: { id: string; panel?: boolean 
       {task.status === "review" && task.reviewer_id === me ? (
         <section className="flex flex-col gap-3 rounded-2xl border-2 border-attention bg-pending-soft p-4">
           <p className="text-[15px] font-semibold">{TEXT.waitingReview}</p>
-          <ReviewButtons id={id} />
+          <ReviewPanel
+            id={id}
+            round={data.events.filter((e) => e.type === "changes_requested").length + 1}
+            sentBy={person(task.owner_id)}
+            sentAt={(() => {
+              const sent = data.events.findLast((e) => e.type === "status" && e.to_value === "review");
+              return sent ? new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" }).format(new Date(sent.created_at)) : null;
+            })()}
+            checklist={data.items.length ? { done: data.items.filter((i) => i.done).length, total: data.items.length } : undefined}
+            files={data.files.length}
+          />
         </section>
       ) : null}
       {changes && task.status === "doing" ? (

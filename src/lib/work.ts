@@ -12,6 +12,10 @@ export type TeamTask = {
   parent_id: string | null;
   task_type: TaskType;
   coordinator_id: string | null;
+  /** โน้ตร่วมของงานแบบทำพร้อมกัน (มีหลังรัน SQL งานร่วม) */
+  shared_note?: string;
+  /** เวลาเข้ากองกลางล่าสุด (มีหลังรัน SQL กองกลาง) */
+  pool_since?: string | null;
   completed_at: string | null;
   title: string;
   description: string;

@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { AppSettings } from "@/components/app-settings";
 import { Paper } from "@/components/paper";
 import { Prefetch } from "@/components/prefetch";
-import { ThemeSetting } from "@/components/theme-setting";
 import { PrefsView } from "@/components/work/prefs-view";
 import { PAGE, TEXT } from "@/lib/th";
 
@@ -18,7 +17,6 @@ export default function SettingsPage() {
           <Link href="/welcome?next=/settings" className="font-semibold text-brand underline">{TEXT.editProfile}</Link>
           <Link href="/teams" className="font-semibold text-brand underline">{TEXT.manageTeam}</Link>
         </p>
-        <ThemeSetting />
         <AppSettings />
         <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-subtle" />}>
           <Prefetch next="/settings" needs={[{ kind: "prefs" }]}>

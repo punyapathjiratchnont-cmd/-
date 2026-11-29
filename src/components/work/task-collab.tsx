@@ -1,6 +1,6 @@
 "use client";
 
-import { addPollOption, askHelp, nudge, setParticipant, toggleMyPart, toggleVote, toggleWatch } from "@/app/work/actions";
+import { addPollOption, askHelp, nudge, requestCoordinator, setParticipant, setSharedNote, toggleMyPart, toggleVote, toggleWatch } from "@/app/work/actions";
 import { Avatar, groupClass, rowClass, sectionTitleClass } from "@/components/team-ui";
 import { ActionButton, ZForm } from "@/components/zform";
 import { NewTaskForm } from "@/components/work/new-task-form";
@@ -45,9 +45,16 @@ export function TaskCollab({
   const helpers = participants.filter((p) => p.role === "helper");
   const mine = members.find((p) => p.user_id === me);
   const open = task.status !== "done";
+  // คนที่ไม่ใช่ผู้ประสานงานจัดการได้เฉพาะส่วนของตัวเอง (ฐานข้อมูลบังคับอีกชั้น)
+  const coordinator = task.task_type === "single" || task.coordinator_id === me;
   const person = (uid: string) => (uid === me ? FIELD.me : (names[uid] ?? TEXT.member));
   const outsiders = (role: "member" | "helper") =>
-    team.filter((m) => m.user_id !== task.owner_id && !participants.some((p) => p.user_id === m.user_id && (role === "helper" || p.role === "member")));
+    team.filter(
+      (m) =>
+        (coordinator || m.user_id === me) &&
+        m.user_id !== task.owner_id &&
+        !participants.some((p) => p.user_id === m.user_id && (role === "helper" || p.role === "member")),
+    );
 
   const addForm = (role: "member" | "helper", label: string) =>
     open && outsiders(role).length ? (
@@ -65,7 +72,7 @@ export function TaskCollab({
     ) : null;
 
   const remove = (uid: string, label: string) =>
-    open && uid !== task.coordinator_id ? (
+    open && uid !== task.coordinator_id && (coordinator || uid === me) ? (
       <ActionButton action={setParticipant} values={{ id, userId: uid, role: "" }} variant="ghost" size="icon" label={label} className="text-ink-3">
         ×
       </ActionButton>
@@ -80,6 +87,18 @@ export function TaskCollab({
             {TEXT.coordinator}: <span className="font-semibold">{task.coordinator_id ? person(task.coordinator_id) : "-"}</span>
             {task.task_type === "split" ? TEXT.splitRule : TEXT.coordinatorRule}
           </p>
+          {coordinator ? (
+            open ? <p className="text-[13px] text-ink-2">{TEXT.handOver}</p> : null
+          ) : (
+            <>
+              <p className="text-[13px] text-ink-2">{TEXT.coordinatorOnly}</p>
+              {open ? (
+                <ActionButton action={requestCoordinator} values={{ id }} variant="secondary" success={TEXT.coordinatorRequested} className="min-h-11 self-start">
+                  {TEXT.requestCoordinator}
+                </ActionButton>
+              ) : null}
+            </>
+          )}
         </section>
       ) : null}
 
@@ -92,7 +111,7 @@ export function TaskCollab({
           <div className={groupClass}>
             {subtasks.map((c) => <TaskRow key={c.id} task={c} today={today} names={names} colors={colors} progress={childProgress[c.id]} me={me} />)}
           </div>
-          {open && project ? <NewTaskForm projects={[project]} members={team} me={me} defaultOwner="me" parentId={id} /> : null}
+          {open && project && coordinator ? <NewTaskForm projects={[project]} members={team} me={me} defaultOwner="me" parentId={id} /> : null}
         </section>
       ) : null}
 
@@ -156,7 +175,21 @@ export function TaskCollab({
               variant="secondary"
             />
           ) : null}
-          <p className="text-[13px] text-ink-2">{TEXT.sharedNotes}</p>
+          <h2 className={sectionTitleClass}>{TEXT.sharedNotes}</h2>
+          {coordinator || participants.some((p) => p.user_id === me) ? (
+            <ZForm
+              key={task.shared_note ?? ""}
+              schema="sharedNote"
+              action={setSharedNote}
+              hidden={{ id }}
+              defaults={{ note: task.shared_note ?? "" }}
+              fields={[{ name: "note", label: TEXT.sharedNotes, type: "textarea", rows: 5, hideLabel: true, maxLength: 5000, placeholder: TEXT.sharedNotesPlaceholder, hint: TEXT.sharedNotesHint }]}
+              submit={TEXT.saveNote}
+              variant="secondary"
+            />
+          ) : (
+            <p className="whitespace-pre-wrap text-[15px]">{task.shared_note || "-"}</p>
+          )}
         </section>
       ) : null}
 

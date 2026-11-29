@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isRealBirthDate, isRealName, isRealPhone, isRealSchool } from "@/lib/card-rules";
+import { GOAL_COLOR_KEYS } from "@/lib/calendar";
 import { ERR } from "@/lib/th";
 
 // กติกาฟอร์มชุดเดียว ใช้ตรวจทั้งในเบราว์เซอร์ (React Hook Form) และบนเซิร์ฟเวอร์ (Server Actions)
@@ -17,8 +18,82 @@ const optTime = z.union([z.literal(""), z.string().regex(/^\d{2}:\d{2}(:\d{2})?$
 /** checkbox ได้ทั้ง boolean (จาก React Hook Form) และ "true"/"on" (จาก FormData) */
 const flag = z.union([z.boolean(), z.string()]).optional().transform((v) => v === true || v === "true" || v === "on");
 const name80 = required(80, ERR.needName);
+/** รายการที่ฟอร์มส่งมาเป็นข้อความ JSON */
+const jsonList = <T extends z.ZodType>(item: T, max: number) =>
+  z
+    .string()
+    .transform((v, ctx) => {
+      try {
+        return JSON.parse(v) as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: ERR.invalid });
+        return z.NEVER;
+      }
+    })
+    .pipe(z.array(item, { error: ERR.invalid }).max(max, { error: ERR.invalid }));
+const goalName = required(120, ERR.needGoalName);
+const goalColor = z.enum(GOAL_COLOR_KEYS, { error: ERR.invalid });
+const pointTitle = required(120, ERR.needPointTitle);
+const topicTitle = required(200, ERR.needTopic);
+
+const todoShape = {
+  title: required(200, ERR.needTitle),
+  details: text(2000),
+  tag: text(40),
+  due: optDate,
+  deadline: optDate,
+  priority: z.enum(["1", "2", "3", "4"]).transform(Number),
+  labels: jsonList(z.string().trim().min(1).max(30), 10),
+};
+
+const planStatus = z.enum(["planning", "doing", "done", "cancelled"], { error: ERR.invalid });
+const planHealth = z.enum(["", "normal", "risk", "late"], { error: ERR.invalid }).transform((v) => v || null);
+const planShape = {
+  name: required(120, ERR.needName),
+  description: text(2000),
+  ownerId: optId,
+  targetDate: optDate,
+  status: planStatus,
+  health: planHealth,
+};
+const everyDays = z.coerce.number({ error: ERR.invalid }).int().min(1).max(90);
 
 export const FORMS = {
+  // ---------- เป้าหมาย / โปรเจกต์ ----------
+  planGoalCreate: z.object({ id, teamId: id, parentId: optId, ...planShape }),
+  planGoalSave: z.object({ id, parentId: optId, ...planShape }),
+  planProjectCreate: z.object({ id, teamId: id, goalId: optId, every: everyDays, ...planShape, name: required(80, ERR.needName) }),
+  planProjectSave: z.object({ id, goalId: optId, every: everyDays, ...planShape, name: required(80, ERR.needName) }),
+  planComment: z.object({ teamId: id, entity: z.enum(["project", "goal"]), entityId: id, body: required(2000, ERR.needComment) }),
+  planWatch: z.object({ entity: z.enum(["project", "goal"]), entityId: id, watching: flag }),
+  planArchive: z.object({ id, archived: flag }),
+  planTaskAdd: z.object({ id, teamId: id, projectId: id, title: required(200, ERR.needTitle), due: optDate }),
+  planTaskMove: z.object({ id, projectId: optId }),
+  planTaskDates: z.object({ id, dueDate: optDate, deadline: optDate }),
+  planTaskMilestone: z.object({ id, milestoneId: optId }),
+  planTaskBlocked: z.object({ id, blocked: flag }),
+  planMilestoneAdd: z.object({ id, projectId: id, name: required(120, ERR.needName), due: optDate }),
+  planMilestoneConvert: z.object({ id, newProjectId: id }),
+  planUpdateAdd: z.object({
+    id,
+    projectId: id,
+    body: required(2000, ERR.needComment),
+    health: z.enum(["", "on_track", "at_risk", "off_track"]).optional().transform((v) => v || "on_track"),
+  }),
+  planUpdateEdit: z.object({
+    id,
+    body: required(2000, ERR.needComment),
+    health: z.enum(["on_track", "at_risk", "off_track"]),
+  }),
+  planDepAdd: z.object({ id, teamId: id, blockerId: id, blockedId: id }),
+  planDepRemove: z.object({ id }),
+  savedViewCreate: z.object({
+    teamId: id,
+    name: required(60, ERR.needName),
+    filters: z.string().max(2000),
+    shared: flag,
+  }),
+
   // ---------- งาน ----------
   createTask: z.object({
     title: required(300, ERR.needTitle),
@@ -40,6 +115,7 @@ export const FORMS = {
     is_blocked: flag,
   }),
   taskId: z.object({ id }),
+  sharedNote: z.object({ id, note: text(5000) }),
   status: z.object({ id, status: z.enum(["todo", "doing", "review", "done"]) }),
   assign: z.object({ id, ownerId: optId }),
   reviewer: z.object({ id, reviewerId: optId }),
@@ -48,7 +124,7 @@ export const FORMS = {
   reject: z.object({ id, action: z.literal("reject"), reason: required(500, ERR.needRejectReason) }),
   acceptDate: z.object({ id, accept: z.literal("true") }),
   counter: z.object({ id, accept: z.literal("false"), date }),
-  approve: z.object({ id, approve: z.literal("true") }),
+  approve: z.object({ id, approve: z.literal("true"), note: text(500) }),
   changes: z.object({ id, approve: z.literal("false"), note: required(500, ERR.needChanges) }),
   participant: z.object({ id, userId: id, role: z.enum(["member", "helper", ""]) }),
   nudge: z.object({ id, message: required(200, ERR.needMessage) }),
@@ -64,6 +140,19 @@ export const FORMS = {
   daily: z.object({ teamId: id, yesterday: text(2000), today: text(2000), blockers: text(1000), away: flag }),
   prefs: z.object({ quietStart: optTime, quietEnd: optTime }).catchall(z.union([z.boolean(), z.string()])),
   none: z.object({}),
+
+  // ---------- ปฏิทินทีม ----------
+  createGoal: z.object({ teamId: id, name: goalName, color: goalColor }),
+  updateGoal: z.object({ id, name: goalName, color: goalColor }),
+  createPoint: z.object({ teamId: id, title: pointTitle, date, goalName: text(120), color: goalColor }),
+  updatePoint: z.object({ id, teamId: id, title: pointTitle, date, goalName: text(120), color: goalColor }),
+  pointDone: z.object({ id, done: flag }),
+  calendarId: z.object({ id }),
+  createTodo: z.object({ id, teamId: id, ...todoShape, assignees: jsonList(z.uuid(), 100), items: jsonList(z.string().max(200), 50) }),
+  updateTodo: z.object({ id, ...todoShape }),
+  assignee: z.object({ id, userId: id }),
+  createTopic: z.object({ teamId: id, month: date, title: topicTitle }),
+  updateTopic: z.object({ id, title: topicTitle }),
 
   // ---------- ทีม ----------
   createTeam: z.object({ name: name80 }),

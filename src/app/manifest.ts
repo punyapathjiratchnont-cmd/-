@@ -8,11 +8,11 @@ export default function manifest(): MetadataRoute.Manifest {
     name: APP.name,
     short_name: APP.short,
     description: APP.description,
-    start_url: "/my",
+    start_url: "/stats",
     scope: "/",
     display: "standalone",
     background_color: "#f3f4f0",
-    theme_color: "#2b3fd6",
+    theme_color: "#282b4a",
     lang: "th",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

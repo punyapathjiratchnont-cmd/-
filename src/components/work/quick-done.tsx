@@ -13,18 +13,19 @@ import type { Status } from "@/lib/work";
  */
 export function QuickDone({ id, status, title, review, repeat }: { id: string; status: Status; title: string; review: boolean; repeat: boolean }) {
   const [checked, setChecked] = useState(false);
-  const target: Status = review ? "review" : "done";
+  const finishing = status === "doing";
+  const target: Status = !finishing ? "doing" : review ? "review" : "done";
   const undo = useAction(setStatus, { optimistic: (qc) => patchTask(qc, id, { status }) });
   const done = useAction(setStatus, {
     optimistic: (qc) => {
       setChecked(true);
-      if (!repeat) patchTask(qc, id, { status: target });
+      if (!repeat || !finishing) patchTask(qc, id, { status: target });
     },
     onDone: () =>
       showToast({
-        text: review ? MSG.sentReview(title) : repeat ? MSG.repeated : MSG.doneTask(title),
+        text: !finishing ? MSG.started(title) : review ? MSG.sentReview(title) : repeat ? MSG.repeated : MSG.doneTask(title),
         // งานทำซ้ำเลื่อนวันไปแล้ว ย้อนด้วยปุ่มนี้ไม่ได้
-        action: repeat ? undefined : { label: ACTION.undo, run: () => undo.mutate({ id, status }) },
+        action: repeat && finishing ? undefined : { label: ACTION.undo, run: () => undo.mutate({ id, status }) },
       }),
   });
 
@@ -33,7 +34,7 @@ export function QuickDone({ id, status, title, review, repeat }: { id: string; s
       type="button"
       onClick={() => done.mutate({ id, status: target })}
       disabled={checked && done.isPending}
-      aria-label={review ? `${ACTION.sendReview} ${title}` : `${STATUS.done} ${title}`}
+      aria-label={!finishing ? `${ACTION.start} ${title}` : review ? `${ACTION.sendReview} ${title}` : `${STATUS.done} ${title}`}
       className="flex w-11 shrink-0 items-center justify-center"
     >
       <span

@@ -147,7 +147,8 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
     };
   }, [userId, router, qc]);
 
-  // ---------- คีย์ลัด: N งานใหม่, / ค้นหา, G แล้ว M งานของฉัน, Esc ปิดแผง ----------
+  // ---------- คีย์ลัด: N งานใหม่, / ค้นหา, G แล้ว M งานของฉัน, Esc ปิดแผง, ลูกศรเลื่อนรายการ + Enter เปิด ----------
+  // ไม่ทำงานเมื่อกด Ctrl/Cmd/Alt หรือกำลังพิมพ์ จึงไม่ชนคีย์ลัดของเบราว์เซอร์
   useEffect(() => {
     let lastG = 0;
     const onKey = (e: KeyboardEvent) => {
@@ -158,7 +159,7 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
         e.preventDefault();
         const input = document.getElementById("new-task");
         if (input) input.focus();
-        else router.push("/my?new=1");
+        else router.push("/tasks?new=1");
       } else if (e.key === "/") {
         e.preventDefault();
         const input = document.getElementById("search-input");
@@ -167,7 +168,16 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
       } else if (key === "g") {
         lastG = Date.now();
       } else if (key === "m" && Date.now() - lastG < 1000) {
-        router.push("/my");
+        router.push("/tasks");
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        // เลื่อนระหว่างแถวงาน (Enter บนลิงก์ที่โฟกัสอยู่ = เปิด ตามปกติของเบราว์เซอร์)
+        const rows = [...document.querySelectorAll<HTMLElement>("a[data-row]")];
+        if (!rows.length) return;
+        e.preventDefault();
+        const at = rows.indexOf(document.activeElement as HTMLElement);
+        const next = e.key === "ArrowDown" ? Math.min(at + 1, rows.length - 1) : Math.max(at - 1, 0);
+        rows[at < 0 ? 0 : next].focus();
+        rows[at < 0 ? 0 : next].scrollIntoView({ block: "nearest" });
       } else if (e.key === "Escape" && pathRef.current.startsWith("/task/") && !document.querySelector("[role=dialog]")) {
         router.back();
       }
@@ -200,7 +210,7 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
         <button
           type="button"
           onClick={() => waiting.postMessage("SKIP_WAITING")}
-          className={`${banner} bottom-[calc(96px+env(safe-area-inset-bottom))] bg-brand text-left font-semibold text-white sm:bottom-5`}
+          className={`${banner} bottom-[calc(96px+env(safe-area-inset-bottom))] bg-brand text-left font-semibold text-on-brand sm:bottom-5`}
         >
           {MSG.newVersion}
         </button>
@@ -213,7 +223,7 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
           {install === "android" ? (
             <button
               type="button"
-              className="min-h-11 rounded-[10px] bg-brand px-3 font-semibold text-white"
+              className="min-h-11 rounded-[10px] bg-brand px-3 font-semibold text-on-brand"
               onClick={async () => {
                 await window.__installPrompt?.prompt();
                 window.__installPrompt = null;

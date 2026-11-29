@@ -8,7 +8,6 @@ import {
   deleteInviteLink,
   deleteTeam,
   removeMember,
-  setAdmin,
   setDailyTime,
   setProjectArchived,
 } from "@/app/teams/actions";
@@ -64,7 +63,8 @@ async function Team({ params }: { params: PageProps<"/teams/[teamId]">["params"]
   if (projects.error || members.error || links.error) throw new Error(ERR.load);
 
   const people = members.data as unknown as Member[];
-  const isAdmin = people.some((m) => m.user_id === user.id && m.is_admin);
+  // ทีมแบนราบ: สมาชิกทุกคนจัดการทีมได้เท่ากัน
+  const isAdmin = true;
 
   // บัตรสมาชิกของคนในทีม (RLS ให้อ่านได้เฉพาะคนทีมเดียวกัน) — ดึงไม่ได้ก็ยังจัดการทีมได้ตามปกติ
   const cards = await supabase
@@ -121,14 +121,8 @@ async function Team({ params }: { params: PageProps<"/teams/[teamId]">["params"]
                 <Avatar name={name} color={member.profiles?.avatar_color} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-semibold">{name}{me ? TEXT.you : ""}</p>
-                  <p className="text-[13px] text-ink-2">{member.is_admin ? TEXT.admin : TEXT.member}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {isAdmin ? (
-                    <ActionButton action={setAdmin} values={{ id: member.id, isAdmin: String(!member.is_admin) }} variant="secondary" size="sm">
-                      {member.is_admin ? ACTION.removeAdmin : ACTION.makeAdmin}
-                    </ActionButton>
-                  ) : null}
                   {isAdmin || me ? (
                     <ActionButton
                       action={removeMember}

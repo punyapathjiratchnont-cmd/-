@@ -1,3 +1,4 @@
+import { Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/team-ui";
@@ -36,7 +37,7 @@ export function TaskRow({
       {me && task.owner_id === me && task.task_type === "single" && (task.status === "todo" || task.status === "doing") ? (
         <QuickDone id={task.id} status={task.status} title={task.title} review={Boolean(task.reviewer_id)} repeat={Boolean(task.repeat && task.due_date)} />
       ) : null}
-      <Link href={`/task/${task.id}`} className="min-w-0 flex-1 px-3 py-3 hover:bg-brand-soft">
+      <Link href={`/task/${task.id}`} data-row className="min-w-0 flex-1 px-3 py-3 hover:bg-brand-soft focus-visible:bg-brand-soft">
         <p className={`truncate text-[15px] font-semibold ${task.status === "done" ? "text-ink-3 line-through" : ""}`}>
           {task.title}
         </p>
@@ -46,7 +47,12 @@ export function TaskRow({
           {late ? <span className="font-semibold text-danger">{TEXT.late(late)}</span> : null}
           {task.priority === 1 ? <span className="font-semibold text-danger">{TEXT.highPriority}</span> : null}
           {task.is_blocked ? <span className="font-semibold text-danger">{TEXT.blocked}</span> : null}
-          {task.task_type !== "single" ? <span className="font-semibold text-brand">{TEXT.shared}</span> : null}
+          {task.task_type !== "single" ? (
+            <span className="inline-flex items-center gap-1 font-semibold text-brand">
+              <Users aria-hidden="true" className="size-3.5" />
+              {TEXT.shared}
+            </span>
+          ) : null}
           {progress ? <span>{task.task_type === "single" ? TEXT.subtaskProgress : TEXT.progress}{progress.done}/{progress.total}</span> : null}
           {project ? <span>· {project}</span> : null}
           {task.labels.map((l) => (

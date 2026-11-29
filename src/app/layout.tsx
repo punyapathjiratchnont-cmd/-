@@ -1,20 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { IBM_Plex_Sans_Thai } from "next/font/google";
+import { Fraunces, Noto_Serif_Thai } from "next/font/google";
 import { NavLoader } from "@/components/nav-loader";
+import { PageMotion } from "@/components/page-motion";
 import { QueryProvider } from "@/components/query-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { APP } from "@/lib/th";
 import "./globals.css";
 
-const plex = IBM_Plex_Sans_Thai({
-  variable: "--font-plex",
-  subsets: ["thai", "latin"],
-  weight: ["400", "500", "600", "700"],
-});
+// อังกฤษ/ตัวเลขใช้ Fraunces ภาษาไทยใช้ Noto Serif Thai (มีเชิงเหมือนกัน)
+const latin = Fraunces({ variable: "--font-latin", subsets: ["latin"], adjustFontFallback: false });
+const thai = Noto_Serif_Thai({ variable: "--font-thai", subsets: ["thai"] });
 
-// อ่านธีมจาก localStorage แล้วใส่ที่ <html> ก่อนวาดหน้าแรก → ไม่กะพริบสีผิด
-const SETTINGS_SCRIPT = `try{var t=JSON.parse(localStorage.getItem("calender:settings")||"{}").theme;if(t)document.documentElement.dataset.theme=t}catch(e){}`;
 
 export const metadata: Metadata = {
   title: "Calender",
@@ -29,28 +26,24 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#2b3fd6",
+  themeColor: "#282b4a",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children, panel }: LayoutProps<"/">) {
   return (
-    // suppressHydrationWarning: สคริปต์ด้านล่างตั้ง data-theme / lang ก่อน React เริ่มทำงาน
     <html
       lang="th"
-      data-theme="day"
-      suppressHydrationWarning
-      className={`${plex.variable} h-full antialiased`}
+      className={`${latin.variable} ${thai.variable} h-full antialiased`}
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: SETTINGS_SCRIPT }} />
-      </head>
       <body className="flex min-h-full flex-col bg-app text-ink sm:flex-row">
         <QueryProvider>
         <Suspense fallback={null}>
           <NavLoader />
         </Suspense>
-        {/* pb-20: เว้นที่ไม่ให้แถบเมนูล่าง (มือถือ) บังเนื้อหา */}
-        <div className="flex min-w-0 flex-1 flex-col pb-20 sm:pb-0">{children}</div>
+        <Suspense fallback={<div className="flex min-w-0 flex-1 flex-col">{children}</div>}>
+          <PageMotion>{children}</PageMotion>
+        </Suspense>
         {panel}
         <Toaster />
         </QueryProvider>

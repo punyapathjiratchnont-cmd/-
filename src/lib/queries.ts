@@ -1,7 +1,9 @@
 // ฟังก์ชันดึงข้อมูลชุดเดียว ใช้ได้ทั้งเซิร์ฟเวอร์ (ดึงไว้ล่วงหน้าตอนเปิดหน้า) และเบราว์เซอร์ (TanStack Query)
 // สิทธิ์ทั้งหมดตรวจที่ฐานข้อมูลด้วย RLS — client ไหนเรียกก็เห็นเฉพาะข้อมูลทีมของตัวเอง
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { CalendarData, Checkpoint, Goal, MonthTopic } from "@/lib/calendar";
 import { ERR } from "@/lib/th";
+import type { Todo, TodoComment, TodoData, TodoMember } from "@/lib/todo";
 import type { Member, Participant, TeamTask, WorkProject } from "@/lib/work";
 import { todayKey } from "@/lib/work";
 
@@ -16,6 +18,8 @@ export const qk = {
   daily: (teamId: string) => ["daily", teamId] as const,
   teamDay: (teamId: string) => ["teamDay", teamId] as const,
   prefs: ["prefs"] as const,
+  calendar: ["calendar"] as const,
+  todos: ["todos"] as const,
 };
 
 async function meOf(db: DB, me?: string): Promise<string> {
@@ -196,14 +200,14 @@ export async function fetchDaily(db: DB, teamId: string, meId?: string): Promise
 }
 
 export type TeamDay = {
-  updates: { user_id: string; today: string; blockers: string; away: boolean }[];
+  updates: { user_id: string; yesterday: string; today: string; blockers: string; away: boolean }[];
   helps: { id: string; task_id: string | null; requested_by: string | null; note: string; created_at: string }[];
 };
 
 /** ภาพรวมทีมวันนี้: อัปเดตของทุกคน และคำขอช่วยที่ยังเปิดอยู่ */
 export async function fetchTeamDay(db: DB, teamId: string): Promise<TeamDay> {
   const [updates, helps] = await Promise.all([
-    db.from("daily_updates").select("user_id, today, blockers, away").eq("team_id", teamId).eq("date", todayKey()),
+    db.from("daily_updates").select("user_id, yesterday, today, blockers, away").eq("team_id", teamId).eq("date", todayKey()),
     db.from("help_requests").select("id, task_id, requested_by, note, created_at").eq("team_id", teamId).eq("resolved", false).order("created_at"),
   ]);
   fail(updates.error);
@@ -226,4 +230,108 @@ export async function fetchPrefs(db: DB, meId?: string): Promise<Prefs> {
     quietStart: profile.data?.quiet_start?.slice(0, 5) ?? "",
     quietEnd: profile.data?.quiet_end?.slice(0, 5) ?? "",
   };
+}
+
+/** เป้าหมายและเช็คพอยต์ของทีมแรกที่ฉันอยู่ — ready=false คือยังไม่ได้รัน SQL ปฏิทิน */
+export async function fetchCalendar(db: DB): Promise<CalendarData> {
+  const team = await db.from("teams").select("id").order("created_at").limit(1).maybeSingle();
+  fail(team.error);
+  const teamId = (team.data?.id as string | undefined) ?? null;
+  const empty = { teamId, goals: [], points: [], topics: null };
+  if (!teamId) return { ready: true, ...empty };
+
+  const goals = await db.from("team_goals").select("id, name, color").eq("team_id", teamId).order("created_at");
+  if (goals.error?.code === "PGRST205") return { ready: false, ...empty };
+  fail(goals.error);
+  const points = await db
+    .from("checkpoints")
+    .select("id, goal_id, title, due_date, done_at, team_goals!inner(team_id)")
+    .eq("team_goals.team_id", teamId)
+    .order("due_date")
+    .order("created_at")
+    .limit(1000);
+  fail(points.error);
+  const topics = await db.from("month_topics").select("id, month, title, profiles(display_name)").eq("team_id", teamId).order("created_at").limit(1000);
+  if (topics.error && topics.error.code !== "PGRST205") fail(topics.error);
+  return {
+    ready: true,
+    teamId,
+    goals: (goals.data ?? []) as Goal[],
+    points: (points.data ?? []) as Checkpoint[],
+    topics: topics.error ? null : ((topics.data ?? []) as unknown as MonthTopic[]),
+  };
+}
+
+// ในเบราว์เซอร์จำลิงก์รูปไว้ ไม่ให้รูปกะพริบทุกครั้งที่ดึงข้อมูลใหม่ (ห้ามจำฝั่งเซิร์ฟเวอร์ เพราะใช้ร่วมกันทุกคน)
+const photoCache = new Map<string, { url: string; until: number }>();
+
+/** เติมรูปบัตรและสีบัตรให้สมาชิก — ดึงไม่ได้ก็แสดงเป็นตัวอักษรแทน */
+async function withPhotos(db: DB, members: TodoMember[]): Promise<TodoMember[]> {
+  const { data } = await db.from("profile_details").select("user_id, photo_path, card_color").in("user_id", members.map((m) => m.id));
+  const details = new Map((data ?? []).map((d) => [d.user_id as string, d as { photo_path: string | null; card_color: string | null }]));
+  const browser = typeof window !== "undefined";
+  return Promise.all(
+    members.map(async (m) => {
+      const d = details.get(m.id);
+      let photoUrl: string | undefined;
+      if (d?.photo_path) {
+        const cached = browser ? photoCache.get(d.photo_path) : undefined;
+        if (cached && cached.until > Date.now()) photoUrl = cached.url;
+        else {
+          photoUrl = (await db.storage.from("id-photos").createSignedUrl(d.photo_path, 3600)).data?.signedUrl;
+          if (browser && photoUrl) photoCache.set(d.photo_path, { url: photoUrl, until: Date.now() + 50 * 60 * 1000 });
+        }
+      }
+      return { ...m, photoUrl, color: d?.card_color ?? undefined };
+    }),
+  );
+}
+
+/** งาน งานย่อย ผู้รับ และสมาชิกของทีมแรกที่ฉันอยู่ — ready=false คือยังไม่ได้รัน SQL ของ to-do */
+export async function fetchTodos(db: DB, meId?: string): Promise<TodoData> {
+  const me = await meOf(db, meId);
+  const team = await db.from("teams").select("id").order("created_at").limit(1).maybeSingle();
+  fail(team.error);
+  const teamId = (team.data?.id as string | undefined) ?? null;
+  const empty = { me, teamId, members: [], todos: [] };
+  if (!teamId) return { ready: true, ...empty };
+
+  const todos = await db
+    .from("team_todos")
+    .select("id, title, tag, details, due_date, deadline, priority, labels, done_at, central, created_by, todo_items(id, title, done_at, created_at), todo_assignees(user_id, added_by, created_at), todo_comments(id)")
+    .eq("team_id", teamId)
+    .order("created_at", { ascending: false })
+    .order("created_at", { referencedTable: "todo_items" })
+    .order("created_at", { referencedTable: "todo_assignees" })
+    .limit(500);
+  if (todos.error?.code === "PGRST205" || todos.error?.code === "PGRST200" || todos.error?.code === "42703") return { ready: false, ...empty };
+  fail(todos.error);
+  const members = await db.from("team_members").select("user_id, profiles(display_name)").eq("team_id", teamId).order("created_at");
+  fail(members.error);
+
+  type Row = Omit<Todo, "items" | "assignees" | "givenBy" | "commentCount"> & {
+    todo_items: Todo["items"];
+    todo_assignees: { user_id: string; added_by: string | null }[];
+    todo_comments: { id: string }[];
+  };
+  type MemberRow = { user_id: string; profiles: { display_name: string } | null };
+  return {
+    ready: true,
+    me,
+    teamId,
+    members: await withPhotos(db, ((members.data ?? []) as unknown as MemberRow[]).map((m) => ({ id: m.user_id, name: m.profiles?.display_name ?? "?" }))),
+    todos: ((todos.data ?? []) as unknown as Row[]).map(({ todo_items, todo_assignees, todo_comments, ...t }) => ({
+      ...t,
+      items: todo_items,
+      assignees: todo_assignees.map((a) => a.user_id),
+      givenBy: Object.fromEntries(todo_assignees.map((a) => [a.user_id, a.added_by])),
+      commentCount: todo_comments.length,
+    })),
+  };
+}
+
+export async function fetchTodoComments(db: DB, todoId: string): Promise<TodoComment[]> {
+  const { data, error } = await db.from("todo_comments").select("id, body, created_by, created_at").eq("todo_id", todoId).order("created_at").limit(200);
+  fail(error);
+  return (data ?? []) as TodoComment[];
 }

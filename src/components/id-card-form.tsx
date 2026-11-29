@@ -146,7 +146,23 @@ function Burst({ color }: { color: CardColor }) {
   );
 }
 
-export function IdCardForm({ userId, email, next, photoUrl, defaults }: { userId: string; email: string; next: string; photoUrl?: string; defaults: Values }) {
+export function IdCardForm({
+  userId,
+  email,
+  next,
+  photoUrl,
+  defaults,
+  submitLabel,
+  onComplete,
+}: {
+  userId: string;
+  email: string;
+  next: string;
+  photoUrl?: string;
+  defaults: Values;
+  submitLabel?: string;
+  onComplete?: (saved: { photoUrl?: string; cardColor: CardColor }) => void;
+}) {
   const router = useRouter();
   // ตรวจด้วย schema เดียวกับเซิร์ฟเวอร์ (สีบัตรยังไม่ถาม จึงใส่ค่าชั่วคราวไว้ตอนตรวจ)
   const zod = zodResolver(FORMS.profile) as unknown as Resolver<Values>;
@@ -226,8 +242,13 @@ export function IdCardForm({ userId, email, next, photoUrl, defaults }: { userId
     await wait(t(1150));
     setPhase("done");
     await wait(t(1400));
-    router.push(next);
-    router.refresh();
+    if (onComplete) {
+      setPhase("idle");
+      onComplete({ photoUrl: preview, cardColor: color });
+    } else {
+      router.push(next);
+      router.refresh();
+    }
   };
 
   const busy = phase !== "idle";
@@ -265,18 +286,18 @@ export function IdCardForm({ userId, email, next, photoUrl, defaults }: { userId
               </>
             ) : null}
 
-            <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-5 p-5 [grid-template-areas:'title_photo'_'fields_fields'] sm:p-7">
+            <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-4 p-5 [grid-template-areas:'title_photo'_'fields_fields'] sm:grid-cols-[168px_1fr] sm:items-center sm:gap-x-6 sm:gap-y-3 sm:p-6 sm:[grid-template-areas:'title_fields'_'photo_fields']">
               {/* หัวบัตร + ชิป */}
-              <div className="flex flex-col gap-3 [grid-area:title]">
+              <div className="flex flex-col gap-2.5 [grid-area:title] sm:items-start">
                 <div className="card-title-in leading-none" style={{ animationDelay: "150ms" }}>
-                  <p className="text-[46px] font-black tracking-tight text-[var(--c)] transition-colors duration-700 sm:text-[50px]">{CARD.brand}</p>
-                  <p className="mt-1 text-[20px] font-extrabold tracking-wide text-[var(--c)] transition-colors duration-700">{CARD.kind}</p>
+                  <p className="text-[40px] font-black tracking-tight text-[var(--c)] transition-colors duration-700 sm:text-[42px]">{CARD.brand}</p>
+                  <p className="mt-0.5 text-[17px] font-extrabold tracking-wide text-[var(--c)] transition-colors duration-700">{CARD.kind}</p>
                 </div>
                 <Chip />
               </div>
 
               {/* ข้อมูล */}
-              <div className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-2.5 [grid-area:fields]">
+              <div className="grid min-w-0 grid-cols-2 gap-x-2.5 gap-y-2.5 [grid-area:fields]">
                 <Pill en={CARD.nameEn} th={CARD.name} error={err("name")} delay={delay(0)} className="col-span-2">
                   <input className={cn(pill, "uppercase")} maxLength={80} autoComplete="name" placeholder={CARD.namePlaceholder} aria-invalid={Boolean(err("name"))} disabled={busy} {...form.register("name")} />
                 </Pill>
@@ -301,10 +322,10 @@ export function IdCardForm({ userId, email, next, photoUrl, defaults }: { userId
               </div>
 
               {/* รูป */}
-              <div className="flex flex-col items-center gap-1 [grid-area:photo]">
+              <div className="flex flex-col items-center gap-1 [grid-area:photo] sm:items-start">
                 <label
                   className={cn(
-                    "card-title-in relative block h-[130px] w-[104px] cursor-pointer overflow-hidden rounded-2xl border-[3px] transition-[border-color,transform] duration-300 hover:scale-[1.03] focus-within:ring-2 focus-within:ring-[var(--c)] min-[400px]:h-[150px] min-[400px]:w-[120px] sm:h-[185px] sm:w-[148px]",
+                    "card-title-in relative block h-[130px] w-[104px] cursor-pointer overflow-hidden rounded-2xl border-[3px] transition-[border-color,transform] duration-300 hover:scale-[1.03] focus-within:ring-2 focus-within:ring-[var(--c)] min-[400px]:h-[146px] min-[400px]:w-[116px] sm:h-[172px] sm:w-[140px]",
                     err("photo") ? "border-[#C62828]" : "border-[var(--c)]",
                     busy && "pointer-events-none",
                   )}
@@ -345,8 +366,8 @@ export function IdCardForm({ userId, email, next, photoUrl, defaults }: { userId
           </div>
         </div>
 
-        <Button type="submit" size="lg" disabled={busy || uploading} className="w-full max-w-sm rounded-2xl bg-[#12172E] text-white hover:bg-[#1D2445]">
-          {busy ? CARD.issuing : CARD.submit}
+        <Button type="submit" size="lg" disabled={busy || uploading} className="w-full max-w-sm rounded-2xl bg-[#282B4A] text-white hover:bg-[#363A5E]">
+          {busy ? CARD.issuing : (submitLabel ?? CARD.submit)}
         </Button>
       </form>
 

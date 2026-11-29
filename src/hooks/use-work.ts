@@ -2,7 +2,7 @@
 
 import { createBrowserClient } from "@supabase/ssr";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { fetchDaily, fetchNotifications, fetchPrefs, fetchTask, fetchTeamDay, fetchWork, qk } from "@/lib/queries";
+import { fetchCalendar, fetchTodos, fetchDaily, fetchNotifications, fetchPrefs, fetchTask, fetchTeamDay, fetchWork, qk } from "@/lib/queries";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 
 /** Supabase ในเบราว์เซอร์ (ตัวเดียวทั้งแอป) ใช้ session จาก cookie เดียวกับเซิร์ฟเวอร์ */
@@ -15,3 +15,6 @@ export const useNotifications = () => useSuspenseQuery({ queryKey: qk.notificati
 export const useDaily = (teamId: string) => useSuspenseQuery({ queryKey: qk.daily(teamId), queryFn: () => fetchDaily(browserDb(), teamId) }).data;
 export const useTeamDay = (teamId: string) => useSuspenseQuery({ queryKey: qk.teamDay(teamId), queryFn: () => fetchTeamDay(browserDb(), teamId) }).data;
 export const usePrefs = () => useSuspenseQuery({ queryKey: qk.prefs, queryFn: () => fetchPrefs(browserDb()) }).data;
+// คนอื่นในทีมแก้ปฏิทินได้ตลอด จึงดึงใหม่ทุก 30 วินาทีขณะเปิดหน้าอยู่
+export const useCalendar = () => useSuspenseQuery({ queryKey: qk.calendar, queryFn: () => fetchCalendar(browserDb()), refetchInterval: 30_000 }).data;
+export const useTodos = () => useSuspenseQuery({ queryKey: qk.todos, queryFn: () => fetchTodos(browserDb()), refetchInterval: 30_000 }).data;

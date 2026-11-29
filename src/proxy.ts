@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_ENABLED, SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 
 /** หน้าที่ต้องล็อคอิน (หน้าอื่นแค่ต่ออายุ session) */
-const PROTECTED = ["/settings", "/teams", "/my", "/board", "/pool", "/task", "/welcome", "/join", "/daily", "/team", "/notifications", "/search"];
+const PROTECTED = ["/settings", "/teams", "/my", "/todo", "/tasks", "/stats", "/goals", "/members", "/board", "/pool", "/task", "/welcome", "/join", "/daily", "/team", "/notifications", "/search"];
 
 /**
  * ต่ออายุ token ของ Supabase และเด้งคนที่ยังไม่ล็อคอินไป /login
@@ -27,9 +27,9 @@ export async function proxy(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims();
   const { pathname, search } = request.nextUrl;
-  // เปิดแอปแล้วเจอ "งานของฉัน" เสมอ
+  // เปิดแอปแล้วเจอหน้าแรก (สรุปสถิติ) เสมอ
   if (data?.claims && pathname === "/") {
-    const home = NextResponse.redirect(new URL("/my", request.url));
+    const home = NextResponse.redirect(new URL("/stats", request.url));
     response.cookies.getAll().forEach((cookie) => home.cookies.set(cookie));
     return home;
   }
@@ -44,5 +44,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/settings/:path*", "/teams/:path*", "/my", "/board", "/pool", "/task/:path*", "/welcome", "/join/:path*", "/daily", "/team", "/notifications/:path*", "/search", "/login"],
+  matcher: ["/", "/settings/:path*", "/teams/:path*", "/my", "/todo", "/tasks", "/tasks/:path*", "/stats", "/goals", "/goals/:path*", "/members", "/board", "/pool", "/task/:path*", "/welcome", "/join/:path*", "/daily", "/team", "/notifications/:path*", "/search", "/login"],
 };

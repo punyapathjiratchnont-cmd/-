@@ -2,8 +2,9 @@ import "server-only";
 import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { fetchPlan, PLAN_KEY } from "@/lib/plan-data";
 import { requireProfile } from "@/lib/profile";
-import { fetchDaily, fetchNotifications, fetchPrefs, fetchTask, fetchTeamDay, fetchWork, qk } from "@/lib/queries";
+import { fetchCalendar, fetchTodos, fetchDaily, fetchNotifications, fetchPrefs, fetchTask, fetchTeamDay, fetchWork, qk } from "@/lib/queries";
 import { AUTH_ENABLED } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
@@ -13,7 +14,10 @@ export type Need =
   | { kind: "notifications" }
   | { kind: "daily"; teamId: string }
   | { kind: "teamDay"; teamId: string }
-  | { kind: "prefs" };
+  | { kind: "prefs" }
+  | { kind: "calendar" }
+  | { kind: "todos" }
+  | { kind: "plan" };
 
 /**
  * ดึงข้อมูลไว้ล่วงหน้าบนเซิร์ฟเวอร์แล้วส่งให้ TanStack Query ในเบราว์เซอร์ (เปิดหน้าแล้วเห็นงานทันที)
@@ -40,6 +44,12 @@ export async function Prefetch({ next, needs, children }: { next: string; needs:
           return qc.prefetchQuery({ queryKey: qk.teamDay(n.teamId), queryFn: () => fetchTeamDay(db, n.teamId) });
         case "prefs":
           return qc.prefetchQuery({ queryKey: qk.prefs, queryFn: () => fetchPrefs(db, me) });
+        case "calendar":
+          return qc.prefetchQuery({ queryKey: qk.calendar, queryFn: () => fetchCalendar(db) });
+        case "plan":
+          return qc.prefetchQuery({ queryKey: PLAN_KEY, queryFn: () => fetchPlan(db, me) });
+        case "todos":
+          return qc.prefetchQuery({ queryKey: qk.todos, queryFn: () => fetchTodos(db, me) });
       }
     }),
   );

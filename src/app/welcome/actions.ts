@@ -9,7 +9,9 @@ import { ERR } from "@/lib/th";
 /** สีอวาตาร์ในทีม (4 โทน) ตามสีบัตรที่เลือก */
 const AVATAR_OF = { purple: "brand", red: "todo", green: "done", sky: "brand", yellow: "pending", navy: "brand", orange: "pending" } as const;
 
-/** บันทึกบัตรสมาชิก: ข้อมูลส่วนตัวเก็บใน profile_details (เจ้าของเห็นคนเดียว) แล้วจึงเปิดใช้บัญชี */
+const TEAM_ACCESS_CODE = "2481012";
+
+/** บันทึกบัตรสมาชิก: ข้อมูลส่วนตัวเก็บใน profile_details แล้วไปขั้นตอนกรอกรหัสเข้าทีมต่อ */
 export async function saveProfile(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm("profile", formData);
   if (!parsed.ok) return { error: parsed.error };
@@ -41,9 +43,82 @@ export async function saveProfile(_prev: FormState, formData: FormData): Promise
 
   const { error } = await supabase
     .from("profiles")
-    .update({ display_name: d.name, avatar_color: AVATAR_OF[d.cardColor], onboarded_at: new Date().toISOString() })
+    .update({ display_name: d.name, avatar_color: AVATAR_OF[d.cardColor] })
     .eq("id", user.id);
   if (error) return { error: error.code === "23514" ? ERR.needName : ERR.generic };
-  // ไม่ redirect ที่นี่: หน้าเว็บเล่นอนิเมชันออกบัตรให้จบก่อนแล้วพาไปหน้าถัดไปเอง
+  // ยังไม่ตั้ง onboarded_at — ต้องกรอกรหัสเข้าทีม (2481012) และเป้าหมายในชีวิตให้ครบก่อน
   return { message: "ok" };
+}
+
+/** ตรวจรหัสเข้าทีม 7 หลักฝั่งเซิร์ฟเวอร์ (เฉพาะรหัส 2481012 เท่านั้น) */
+export async function verifyTeamCode(_prev: FormState, formData: FormData): Promise<FormState> {
+  await getCurrentUser();
+  const code = String(formData.get("teamCode") ?? "").trim();
+  if (code !== TEAM_ACCESS_CODE) {
+    return { error: "รหัสเข้าทีมไม่ถูกต้อง กรุณาตรวจสอบกับเพื่อนในทีมแล้วลองใหม่" };
+  }
+  return { message: "ok" };
+}
+
+/** จบขั้นตอนสมัครสมาชิก: ตรวจรหัสเข้าทีมซ้ำ + ดึงเข้าทีมหลัก + บันทึกเป้าหมายในชีวิต + เปิดใช้งานบัญชี */
+export async function completeOnboarding(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await getCurrentUser();
+  const code = String(formData.get("teamCode") ?? "").trim();
+  if (code !== TEAM_ACCESS_CODE) {
+    return { error: "รหัสเข้าทีมไม่ถูกต้อง กรุณากรอกรหัสใหม่" };
+  }
+
+  const lifeGoal = String(formData.get("lifeGoal") ?? "").trim();
+  if (lifeGoal.length < 2) {
+    return { error: "ช่วยเขียนเป้าหมายในชีวิตของคุณอย่างน้อย 2 ตัวอักษรนะ" };
+  }
+  if (lifeGoal.length > 500) {
+    return { error: "เป้าหมายยาวเกินไป (ไม่เกิน 500 ตัวอักษร)" };
+  }
+
+  const supabase = await createClient();
+
+  // พาเข้าทีมหลักอัตโนมัติ (ถ้ายังไม่ได้รัน SQL join_main_team จะ log ไว้แต่ไม่ขวางการใช้งาน)
+  const join = await supabase.rpc("join_main_team", { p_code: code });
+  if (join.error && join.error.code !== "PGRST202") {
+    console.error("[join_main_team]", join.error.code, join.error.message);
+    if (/[ก-๙]/.test(join.error.message)) return { error: join.error.message };
+  }
+
+  // บันทึกเป้าหมายในชีวิตลง profile_details
+  const goalUpdate = await supabase
+    .from("profile_details")
+    .update({ life_goal: lifeGoal, updated_at: new Date().toISOString() })
+    .eq("user_id", user.id);
+  if (goalUpdate.error && goalUpdate.error.code !== "PGRST204" && goalUpdate.error.code !== "42703") {
+    console.error("[life_goal]", goalUpdate.error.code, goalUpdate.error.message);
+    return { error: ERR.generic };
+  }
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ onboarded_at: new Date().toISOString() })
+    .eq("id", user.id);
+  if (error) return { error: ERR.generic };
+
+  return { message: "ok" };
+}
+
+/** อัปเดตเป้าหมายในชีวิตจากหน้าโปรไฟล์ */
+export async function updateLifeGoal(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await getCurrentUser();
+  const lifeGoal = String(formData.get("lifeGoal") ?? "").trim();
+  if (lifeGoal.length < 2) return { error: "ช่วยเขียนเป้าหมายในชีวิตอย่างน้อย 2 ตัวอักษรนะ" };
+  if (lifeGoal.length > 500) return { error: "เป้าหมายยาวเกินไป (ไม่เกิน 500 ตัวอักษร)" };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profile_details")
+    .update({ life_goal: lifeGoal, updated_at: new Date().toISOString() })
+    .eq("user_id", user.id);
+  if (error) {
+    console.error("[update_life_goal]", error.code, error.message);
+    return { error: ERR.generic };
+  }
+  return { message: "บันทึกเป้าหมายแล้ว" };
 }

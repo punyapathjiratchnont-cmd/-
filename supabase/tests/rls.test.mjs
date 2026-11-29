@@ -5,9 +5,9 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { createTestDb, uid } from "./harness.mjs";
 
-const alice = uid(1); // ผู้ดูแลทีม A
+const alice = uid(1); // คนสร้างทีม A
 const amy = uid(2); // สมาชิกทีม A
-const bob = uid(3); // ผู้ดูแลทีม B
+const bob = uid(3); // คนสร้างทีม B
 const carol = uid(4); // ยังไม่มีทีม
 
 let db;
@@ -76,24 +76,19 @@ test("เพิ่มตัวเองเข้าทีมตรง ๆ หร
   await assert.rejects(as(amy, "update public.projects set team_id = $1 where id = $2", [teamB, projectA]), /permission denied/);
 });
 
-test("สมาชิกธรรมดาจัดการสมาชิกและทีมไม่ได้ แต่แก้โปรเจกต์ได้", async () => {
-  assert.equal(await affected(amy, "update public.team_members set is_admin = true where user_id = $1", [amy]), 0);
-  assert.equal(await affected(amy, "delete from public.team_members where user_id = $1", [alice]), 0);
-  assert.equal(await affected(amy, "delete from public.teams where id = $1", [teamA]), 0);
+test("ทีมแบนราบ: สมาชิกทุกคนแก้โปรเจกต์และชื่อทีมได้ แต่แตะทีมอื่นไม่ได้", async () => {
   assert.equal(await affected(amy, "update public.projects set name = 'เว็บใหม่' where id = $1", [projectA]), 1);
+  assert.equal(await affected(amy, "update public.teams set name = 'ทีม A ใหม่' where id = $1", [teamA]), 1);
+  assert.equal(await affected(amy, "update public.teams set name = 'แฮ็ก' where id = $1", [teamB]), 0);
+  assert.equal(await affected(amy, "delete from public.team_members where team_id = $1", [teamB]), 0);
 });
 
-test("ต้องเหลือผู้ดูแลอย่างน้อย 1 คน แต่โอนสิทธิ์ได้", async () => {
-  await assert.rejects(as(alice, "update public.team_members set is_admin = false where user_id = $1", [alice]), /ผู้ดูแลอย่างน้อย/);
-  await assert.rejects(as(alice, "delete from public.team_members where user_id = $1", [alice]), /ผู้ดูแลอย่างน้อย/);
-  await assert.rejects(db.query("delete from auth.users where id = $1", [alice]), /ผู้ดูแลอย่างน้อย/);
-
-  await as(alice, "update public.team_members set is_admin = true where user_id = $1", [amy]);
+test("ออกจากทีมได้แม้เป็นคนสร้างทีม และไม่เห็นข้อมูลทีมอีก", async () => {
   assert.equal(await affected(alice, "delete from public.team_members where user_id = $1", [alice]), 1);
   assert.deepEqual(await rows(alice, "select * from public.projects"), []);
 });
 
-test("ผู้ดูแลลบทีมได้ ข้อมูลในทีมหายตาม และทีมอื่นไม่กระทบ", async () => {
+test("สมาชิกลบทีมได้ ข้อมูลในทีมหายตาม และทีมอื่นไม่กระทบ", async () => {
   assert.equal(await affected(amy, "delete from public.teams where id = $1", [teamA]), 1);
   const { rows: left } = await db.query("select team_id from public.projects");
   assert.deepEqual(left.map((r) => r.team_id), [teamB]);

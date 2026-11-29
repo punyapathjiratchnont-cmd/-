@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { IdCardForm } from "@/components/id-card-form";
-import { Paper } from "@/components/paper";
+import { WelcomeFlow } from "@/components/welcome-flow";
 import { getCurrentUser } from "@/lib/auth";
 import { safePath } from "@/lib/safe-path";
 import { AUTH_ENABLED } from "@/lib/supabase/config";
@@ -12,14 +11,11 @@ export const metadata = { title: `${PAGE.welcome.title} | Calender` };
 
 export default function WelcomePage(props: PageProps<"/welcome">) {
   return (
-    <Paper>
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
-        <h1 className="card-title-in text-center text-[26px] font-bold leading-10">{PAGE.welcome.title}</h1>
-        <Suspense fallback={<div className="h-[420px] animate-pulse rounded-3xl bg-subtle" />}>
-          <Card searchParams={props.searchParams} />
-        </Suspense>
-      </div>
-    </Paper>
+    <main className="mx-auto flex min-h-dvh w-full flex-1 flex-col items-center justify-center px-4 py-8">
+      <Suspense fallback={<div className="h-[460px] w-full max-w-2xl animate-pulse rounded-3xl bg-subtle" />}>
+        <Card searchParams={props.searchParams} />
+      </Suspense>
+    </main>
   );
 }
 
@@ -30,26 +26,39 @@ async function Card({ searchParams }: { searchParams: PageProps<"/welcome">["sea
   const supabase = await createClient();
   const [profile, details] = await Promise.all([
     supabase.from("profiles").select("display_name, avatar_color").eq("id", user.id).single(),
-    supabase.from("profile_details").select("birth_date, gender, phone, school, photo_path, card_color").eq("user_id", user.id).maybeSingle(),
+    supabase.from("profile_details").select("*").eq("user_id", user.id).maybeSingle(),
   ]);
-  const photo = details.data?.photo_path
-    ? (await supabase.storage.from("id-photos").createSignedUrl(details.data.photo_path, 3600)).data?.signedUrl
+  const d = details.data as
+    | {
+        birth_date?: string;
+        gender?: string;
+        phone?: string;
+        school?: string;
+        photo_path?: string;
+        card_color?: string;
+        life_goal?: string | null;
+      }
+    | null;
+  const photo = d?.photo_path
+    ? (await supabase.storage.from("id-photos").createSignedUrl(d.photo_path, 3600)).data?.signedUrl
     : undefined;
 
   return (
-    <IdCardForm
+    <WelcomeFlow
       userId={user.id}
       email={user.email}
       next={safePath(next)}
       photoUrl={photo}
+      hasCard={Boolean(d?.photo_path)}
+      initialLifeGoal={d?.life_goal ?? ""}
       defaults={{
         name: profile.data?.display_name ?? "",
-        birthDate: details.data?.birth_date ?? "",
-        gender: details.data?.gender ?? "",
-        phone: details.data?.phone ?? "",
-        school: details.data?.school ?? "",
+        birthDate: d?.birth_date ?? "",
+        gender: d?.gender ?? "",
+        phone: d?.phone ?? "",
+        school: d?.school ?? "",
         photo: photo ? "yes" : "",
-        cardColor: details.data?.card_color ?? "green",
+        cardColor: d?.card_color ?? "green",
       }}
     />
   );

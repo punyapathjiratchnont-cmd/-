@@ -78,6 +78,8 @@ export const setReviewer = rpc("reviewer", (d) => ["set_reviewer", { p_task_id: 
 export const deleteTask = rpc("taskId", (d) => ["delete_task", { p_task_id: d.id }]);
 export const restoreTask = rpc("taskId", (d) => ["restore_task", { p_task_id: d.id }]);
 export const setParticipant = rpc("participant", (d) => ["set_participant", { p_task_id: d.id, p_user_id: d.userId, p_role: d.role || null }]);
+export const setSharedNote = rpc("sharedNote", (d) => ["set_shared_note", { p_task_id: d.id, p_note: d.note }]);
+export const requestCoordinator = rpc("taskId", (d) => ["request_coordinator", { p_task_id: d.id }]);
 export const toggleMyPart = rpc("taskId", (d) => ["toggle_my_part", { p_task_id: d.id }]);
 export const nudge = rpc("nudge", (d) => ["nudge", { p_task_id: d.id, p_message: d.message }]);
 export const askHelp = rpc("askHelp", (d) => ["ask_help", { p_task_id: d.id, p_note: d.note, p_target: d.targetId }]);

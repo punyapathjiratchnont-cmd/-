@@ -117,7 +117,7 @@ export function MainNav({ unread = 0 }: { unread?: number }) {
       <Link
         href="/my?new=1"
         aria-label={NAV.newTask}
-        className="fixed right-5 bottom-[calc(92px+env(safe-area-inset-bottom))] z-30 flex size-14 items-center justify-center rounded-full bg-brand text-3xl text-white shadow-lg sm:hidden"
+        className="fixed right-5 bottom-[calc(92px+env(safe-area-inset-bottom))] z-30 flex size-14 items-center justify-center rounded-full bg-brand text-3xl text-on-brand shadow-lg sm:hidden"
       >
         +
       </Link>
