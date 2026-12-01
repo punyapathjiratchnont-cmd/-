@@ -3,7 +3,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CalendarData, Checkpoint, Goal, MonthTopic } from "@/lib/calendar";
 import { ERR } from "@/lib/th";
-import type { Todo, TodoComment, TodoData, TodoMember } from "@/lib/todo";
+import type { Todo, TodoData, TodoMember } from "@/lib/todo";
+import { FILE_BUCKET } from "@/lib/todo-files";
 import type { Member, Participant, TeamTask, WorkProject } from "@/lib/work";
 import { todayKey } from "@/lib/work";
 
@@ -55,7 +56,7 @@ export async function fetchWork(db: DB, meId?: string): Promise<WorkData> {
   const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
   const [teams, projects, members, tasks, items, parts] = await Promise.all([
     db.from("teams").select("id, name, daily_time").order("created_at"),
-    db.from("projects").select("id, name, team_id").eq("archived", false).order("created_at"),
+    db.from("projects").select("*").eq("archived", false).order("created_at"),
     db.from("team_members").select("team_id, user_id, profiles(display_name, avatar_color)").order("created_at"),
     db.from("tasks").select("*").is("deleted_at", null).or(`status.neq.done,completed_at.gte.${since}`).order("created_at").limit(800),
     db.from("checklist_items").select("task_id, done").limit(5000),
@@ -134,14 +135,14 @@ export async function fetchTask(db: DB, id: string, meId?: string): Promise<Task
     db.from("checklist_items").select("id, title, done").eq("task_id", id).order("created_at"),
     db.from("poll_options").select("id, starts_at, poll_votes(user_id)").eq("task_id", id).order("starts_at"),
     db.from("watchers").select("user_id").eq("task_id", id).eq("user_id", me).maybeSingle(),
-    db.storage.from("attachments").list(id, { limit: 100, sortBy: { column: "created_at", order: "asc" } }),
+    db.storage.from(FILE_BUCKET).list(id, { limit: 100, sortBy: { column: "created_at", order: "asc" } }),
   ]);
   for (const r of [events, comments, items, polls]) fail(r.error);
 
   // ลิงก์ดาวน์โหลดใช้ได้ 1 ชั่วโมง
   const objects = (stored.data ?? []).filter((f) => f.id);
   const paths = objects.map((f) => `${id}/${f.name}`);
-  const signed = paths.length ? await db.storage.from("attachments").createSignedUrls(paths, 3600) : { data: [] };
+  const signed = paths.length ? await db.storage.from(FILE_BUCKET).createSignedUrls(paths, 3600) : { data: [] };
 
   return {
     task: found.data as TaskData["task"],
@@ -287,7 +288,10 @@ async function withPhotos(db: DB, members: TodoMember[]): Promise<TodoMember[]> 
   );
 }
 
-/** งาน งานย่อย ผู้รับ และสมาชิกของทีมแรกที่ฉันอยู่ — ready=false คือยังไม่ได้รัน SQL ของ to-do */
+/**
+ * งานของทีมแรกที่ฉันอยู่ ในรูปแบบสรุป (หน้าสถิติ ภาพรวมทีม) — อ่านจากตาราง tasks ตัวเดียวกับหน้า To-do
+ * ready=false คือยังไม่ได้รัน SQL รวมระบบงาน
+ */
 export async function fetchTodos(db: DB, meId?: string): Promise<TodoData> {
   const me = await meOf(db, meId);
   const team = await db.from("teams").select("id").order("created_at").limit(1).maybeSingle();
@@ -296,23 +300,42 @@ export async function fetchTodos(db: DB, meId?: string): Promise<TodoData> {
   const empty = { me, teamId, members: [], todos: [] };
   if (!teamId) return { ready: true, ...empty };
 
-  const todos = await db
-    .from("team_todos")
-    .select("id, title, tag, details, due_date, deadline, priority, labels, done_at, central, created_by, todo_items(id, title, done_at, created_at), todo_assignees(user_id, added_by, created_at), todo_comments(id)")
-    .eq("team_id", teamId)
-    .order("created_at", { ascending: false })
-    .order("created_at", { referencedTable: "todo_items" })
-    .order("created_at", { referencedTable: "todo_assignees" })
-    .limit(500);
-  if (todos.error?.code === "PGRST205" || todos.error?.code === "PGRST200" || todos.error?.code === "42703") return { ready: false, ...empty };
-  fail(todos.error);
-  const members = await db.from("team_members").select("user_id, profiles(display_name)").eq("team_id", teamId).order("created_at");
+  const projects = await db.from("projects").select("id, name, is_inbox").eq("team_id", teamId);
+  if (projects.error?.code === "42703" || projects.error?.code === "PGRST204") return { ready: false, ...empty };
+  fail(projects.error);
+  const projectName = new Map((projects.data ?? []).map((p) => [p.id as string, p.is_inbox ? null : (p.name as string)]));
+  const [tasks, members] = await Promise.all([
+    db
+      .from("tasks")
+      .select("id, title, project_id, description, due_date, deadline, priority, labels, status, owner_id, assigned_by, completed_at, created_by, created_at, checklist_items(id, title, done, created_at), task_participants(user_id), comments(id)")
+      .in("project_id", [...projectName.keys()])
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .order("created_at", { referencedTable: "checklist_items" })
+      .limit(500),
+    db.from("team_members").select("user_id, profiles(display_name)").eq("team_id", teamId).order("created_at"),
+  ]);
+  fail(tasks.error);
   fail(members.error);
 
-  type Row = Omit<Todo, "items" | "assignees" | "givenBy" | "commentCount"> & {
-    todo_items: Todo["items"];
-    todo_assignees: { user_id: string; added_by: string | null }[];
-    todo_comments: { id: string }[];
+  type Row = {
+    id: string;
+    title: string;
+    project_id: string;
+    description: string;
+    due_date: string | null;
+    deadline: string | null;
+    priority: number;
+    labels: string[];
+    status: string;
+    owner_id: string | null;
+    assigned_by: string | null;
+    completed_at: string | null;
+    created_by: string | null;
+    created_at: string;
+    checklist_items: { id: string; title: string; done: boolean; created_at: string }[];
+    task_participants: { user_id: string }[];
+    comments: { id: string }[];
   };
   type MemberRow = { user_id: string; profiles: { display_name: string } | null };
   return {
@@ -320,18 +343,29 @@ export async function fetchTodos(db: DB, meId?: string): Promise<TodoData> {
     me,
     teamId,
     members: await withPhotos(db, ((members.data ?? []) as unknown as MemberRow[]).map((m) => ({ id: m.user_id, name: m.profiles?.display_name ?? "?" }))),
-    todos: ((todos.data ?? []) as unknown as Row[]).map(({ todo_items, todo_assignees, todo_comments, ...t }) => ({
-      ...t,
-      items: todo_items,
-      assignees: todo_assignees.map((a) => a.user_id),
-      givenBy: Object.fromEntries(todo_assignees.map((a) => [a.user_id, a.added_by])),
-      commentCount: todo_comments.length,
-    })),
+    todos: ((tasks.data ?? []) as unknown as Row[]).map((t) => {
+      const helpers = t.task_participants.map((p) => p.user_id).filter((u) => u !== t.owner_id);
+      const assignees = t.owner_id ? [t.owner_id, ...helpers] : helpers;
+      return {
+        id: t.id,
+        title: t.title,
+        tag: projectName.get(t.project_id) ?? null,
+        details: t.description,
+        due_date: t.due_date,
+        deadline: t.deadline,
+        priority: t.priority,
+        labels: t.labels,
+        done_at: t.status === "done" ? (t.completed_at ?? t.created_at) : null,
+        items: t.checklist_items.map((i) => ({ id: i.id, title: i.title, done_at: i.done ? i.created_at : null })),
+        assignees,
+        givenBy: Object.fromEntries(assignees.map((u) => [u, u === t.owner_id ? (t.assigned_by ?? u) : u])),
+        central: t.status === "pool",
+        created_by: t.created_by,
+        commentCount: t.comments.length,
+        status: t.status as Todo["status"],
+        project_id: t.project_id,
+      };
+    }),
   };
 }
 
-export async function fetchTodoComments(db: DB, todoId: string): Promise<TodoComment[]> {
-  const { data, error } = await db.from("todo_comments").select("id, body, created_by, created_at").eq("todo_id", todoId).order("created_at").limit(200);
-  fail(error);
-  return (data ?? []) as TodoComment[];
-}

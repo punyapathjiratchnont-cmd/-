@@ -1,3 +1,4 @@
+import { DuckLoading } from "@/components/duck-loading";
 import { Suspense } from "react";
 import { Prefetch } from "@/components/prefetch";
 import { TaskDetail } from "@/components/work/task-detail";
@@ -7,7 +8,7 @@ import { TaskPanel } from "@/components/work/task-panel";
 export default function TaskPanelPage(props: PageProps<"/task/[id]">) {
   return (
     <TaskPanel>
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-subtle" />}>
+      <Suspense fallback={<DuckLoading />}>
         <Detail params={props.params} />
       </Suspense>
     </TaskPanel>

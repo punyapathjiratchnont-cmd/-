@@ -1,18 +1,20 @@
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { Paper } from "@/components/paper";
-import { FormPageSkeleton } from "@/components/skeletons";
+import { DuckLoading } from "@/components/duck-loading";
 
 /** หัวหน้าเพจตาม Figma: บรรทัดเล็กสีรอง + หัวเรื่องใหญ่ */
-export function WorkShell({ title, subtitle, wide, children }: { title: string; subtitle: ReactNode; wide?: boolean; children: ReactNode }) {
+export function WorkShell({ title, subtitle, tabs, wide, children }: { title: string; subtitle?: ReactNode; tabs?: ReactNode; wide?: boolean; children: ReactNode }) {
   return (
     <Paper>
-      <div className={`ui-fade-up mx-auto flex w-full flex-col gap-[18px] ${wide ? "" : "max-w-2xl"}`}>
-        <header className="pr-28">
-          <p className="text-[13px] text-ink-2">{subtitle}</p>
+      {/* ห้ามใส่อนิเมชันที่กล่องนี้: transform จะทำให้ปุ่มโปรไฟล์ (fixed) ข้างในเลื่อนตามหน้า */}
+      <div className={`mx-auto flex w-full flex-col gap-[18px] ${wide ? "" : "max-w-2xl"}`}>
+        <header className="ui-fade-up min-h-12 pr-28">
+          {subtitle ? <div className="text-[13px] text-ink-2">{subtitle}</div> : null}
           <h1 className="text-[30px] font-bold leading-[44px]">{title}</h1>
         </header>
-        <Suspense fallback={<FormPageSkeleton />}>{children}</Suspense>
+        {tabs}
+        <Suspense fallback={<DuckLoading />}>{children}</Suspense>
       </div>
     </Paper>
   );

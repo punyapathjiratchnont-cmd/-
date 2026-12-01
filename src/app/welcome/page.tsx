@@ -1,3 +1,4 @@
+import { DuckLoading } from "@/components/duck-loading";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { WelcomeFlow } from "@/components/welcome-flow";
@@ -12,7 +13,7 @@ export const metadata = { title: `${PAGE.welcome.title} | Calender` };
 export default function WelcomePage(props: PageProps<"/welcome">) {
   return (
     <main className="mx-auto flex min-h-dvh w-full flex-1 flex-col items-center justify-center px-4 py-8">
-      <Suspense fallback={<div className="h-[460px] w-full max-w-2xl animate-pulse rounded-3xl bg-subtle" />}>
+      <Suspense fallback={<DuckLoading />}>
         <Card searchParams={props.searchParams} />
       </Suspense>
     </main>
@@ -25,7 +26,7 @@ async function Card({ searchParams }: { searchParams: PageProps<"/welcome">["sea
   const user = await getCurrentUser();
   const supabase = await createClient();
   const [profile, details] = await Promise.all([
-    supabase.from("profiles").select("display_name, avatar_color").eq("id", user.id).single(),
+    supabase.from("profiles").select("display_name, avatar_color, onboarded_at").eq("id", user.id).single(),
     supabase.from("profile_details").select("*").eq("user_id", user.id).maybeSingle(),
   ]);
   const d = details.data as
@@ -50,6 +51,7 @@ async function Card({ searchParams }: { searchParams: PageProps<"/welcome">["sea
       next={safePath(next)}
       photoUrl={photo}
       hasCard={Boolean(d?.photo_path)}
+      isOnboarded={Boolean(profile.data?.onboarded_at)}
       initialLifeGoal={d?.life_goal ?? ""}
       defaults={{
         name: profile.data?.display_name ?? "",

@@ -11,7 +11,7 @@ export const metadata = { title: `${PAGE.board.title} | Calender` };
 /** บอร์ดทีม (M8/D1) */
 export default function Page() {
   return (
-    <WorkShell title={PAGE.board.title} subtitle={<TaskTabs />} wide>
+    <WorkShell title={PAGE.board.title} tabs={<TaskTabs />} wide>
       <Suspense fallback={null}>
         <ProfileGate next="/tasks/board" />
       </Suspense>

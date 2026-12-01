@@ -1,3 +1,4 @@
+import { DuckLoading } from "@/components/duck-loading";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/login-form";
@@ -11,7 +12,7 @@ export const metadata = { title: `${PAGE.login.title} | Calender` };
 export default function LoginPage(props: PageProps<"/login">) {
   return (
     <main className="fixed inset-0 z-40 flex min-h-dvh w-full flex-col overflow-y-auto bg-[#FCF8ED]">
-      <Suspense fallback={<div className="min-h-dvh w-full animate-pulse bg-[#FCF8ED]" />}>
+      <Suspense fallback={<DuckLoading />}>
         <Login searchParams={props.searchParams} />
       </Suspense>
     </main>

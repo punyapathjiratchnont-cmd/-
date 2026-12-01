@@ -2,9 +2,10 @@
 
 import { useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, GripVertical, Plus } from "lucide-react";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { addProjectTask, archiveGoal, archiveProject, createGoal, createProject, moveTask, saveGoal, saveProject, setTaskBlocked } from "@/app/goals/actions";
-import { addItem, setItemDone, setTodoDone } from "@/app/todo/actions";
+import { addItem, toggleItem } from "@/app/work/actions";
 import { PlanComments } from "@/components/plan/plan-comments";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,7 +15,7 @@ import { browserDb } from "@/hooks/use-work";
 import { formatDay } from "@/lib/date";
 import { canNest, HEALTHS, newId, percent, STATUSES, type Health, type PlanStatus, type Stats } from "@/lib/plan";
 import { fetchPlan, PLAN_KEY, type Goal, type PlanData, type PlanTask, type Project } from "@/lib/plan-data";
-import { ACTION, PLAN } from "@/lib/th";
+import { ACTION, PLAN, STATUS } from "@/lib/th";
 import { showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { todayKey } from "@/lib/work";
@@ -225,20 +226,14 @@ export function PlanForm({ target, data, onClose }: { target: PlanFormTarget; da
 export function PlanTaskRow({ task, projects }: { task: PlanTask; projects: Project[] }) {
   const [open, setOpen] = useState(false);
   const [item, setItem] = useState("");
-  const done = useAction(setTodoDone, { optimistic: (qc, v) => patchTask(qc, v.id, { done_at: v.done ? new Date().toISOString() : null }) });
   const blocked = useAction(setTaskBlocked, { optimistic: (qc, v) => patchTask(qc, v.id, { is_blocked: Boolean(v.blocked) }) });
   const move = useAction(moveTask, { optimistic: (qc, v) => patchTask(qc, v.id, { project_id: orNull(v.projectId) }) });
-  const tick = useAction(setItemDone, {
+  const tick = useAction(toggleItem, {
     optimistic: (qc, v) =>
-      patchPlan(qc, (d) => ({ ...d, tasks: d.tasks.map((t) => ({ ...t, items: t.items.map((i) => (i.id === v.id ? { ...i, done_at: v.done ? "now" : null } : i)) })) })),
+      patchPlan(qc, (d) => ({ ...d, tasks: d.tasks.map((t) => ({ ...t, items: t.items.map((i) => (i.id === v.itemId ? { ...i, done_at: v.done ? "now" : null } : i)) })) })),
   });
   const add = useAction(addItem, { onDone: () => setItem("") });
 
-  const toggleDone = () => {
-    const next = !task.done_at;
-    done.mutate({ id: task.id, done: next });
-    if (next) showToast({ text: PLAN.taskDone, action: { label: ACTION.undo, run: () => done.mutate({ id: task.id, done: false }) } });
-  };
   const moveTo = (projectId: string) => {
     const from = task.project_id ?? "";
     move.mutate({ id: task.id, projectId });
@@ -253,20 +248,18 @@ export function PlanTaskRow({ task, projects }: { task: PlanTask; projects: Proj
     <li draggable onDragStart={(e) => e.dataTransfer.setData(DRAG_TYPE, task.id)} className="border-b border-line last:border-b-0">
       <div className="flex flex-wrap items-center gap-2 py-2">
         <GripVertical aria-hidden="true" className="hidden size-4 shrink-0 cursor-grab text-ink-3 sm:block" />
-        <button
-          type="button"
-          aria-pressed={Boolean(task.done_at)}
-          aria-label={`${task.done_at ? PLAN.reopen : PLAN.markDone}: ${task.title}`}
-          onClick={toggleDone}
-          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-subtle"
-        >
+        {/* สถานะเปลี่ยนตามขั้นตอนในหน้ารายละเอียดงาน (รับงาน ส่งตรวจ ฯลฯ) */}
+        <span className={cn("flex size-11 shrink-0 items-center justify-center")}>
           <span className={cn("flex size-6 items-center justify-center rounded-full border-2 border-ink-3", task.done_at && "border-done bg-done text-surface")}>
             {task.done_at ? <Check aria-hidden="true" className="size-4" /> : null}
           </span>
-        </button>
+        </span>
         <div className="min-w-0 flex-1">
-          <p className={cn("break-words text-[15px] font-semibold", task.done_at && "text-ink-3 line-through")}>{task.title}</p>
+          <Link href={`/task/${task.id}`} className={cn("block break-words text-[15px] font-semibold hover:text-brand", task.done_at && "text-ink-3 line-through")}>
+            {task.title}
+          </Link>
           <p className="flex flex-wrap gap-x-3 text-sm text-ink-2">
+            {task.status ? <span className="font-semibold">{STATUS[task.status]}</span> : null}
             {due ? <span className={cn(late && "font-semibold text-danger")}>{PLAN.due} {formatDay(due)}</span> : null}
             {task.items.length ? (
               <span>
@@ -308,7 +301,7 @@ export function PlanTaskRow({ task, projects }: { task: PlanTask; projects: Proj
                   type="button"
                   aria-pressed={Boolean(i.done_at)}
                   aria-label={`${PLAN.markDone}: ${i.title}`}
-                  onClick={() => tick.mutate({ id: i.id, done: !i.done_at })}
+                  onClick={() => tick.mutate({ itemId: i.id, done: !i.done_at })}
                   className="flex size-11 shrink-0 cursor-pointer items-center justify-center"
                 >
                   <span className={cn("flex size-5 items-center justify-center rounded-full border-2 border-ink-3", i.done_at && "border-done bg-done text-surface")}>

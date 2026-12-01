@@ -2,11 +2,12 @@ import { Suspense } from "react";
 import { MembersGrid, type TeamMemberItem } from "@/components/members-grid";
 import type { CardDetails } from "@/components/member-card";
 import { ProfileLauncher } from "@/components/profile-launcher";
-import { MembersPageSkeleton } from "@/components/skeletons";
+import { DuckLoading } from "@/components/duck-loading";
 import { requireProfile } from "@/lib/profile";
 import { AUTH_ENABLED } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import { FORMER } from "@/lib/th";
+import { todayKey } from "@/lib/work";
 
 export const metadata = { title: "สมาชิกในทีม | Calender" };
 
@@ -64,28 +65,60 @@ async function MembersContent() {
     if (p.display_name) nameMap.set(p.id, p.display_name);
   }
 
-  // งานที่ยังไม่ส่งของแต่ละคน (ไม่มีตารางก็นับเป็น 0)
-  const held = teamId
-    ? await supabase.from("todo_assignees").select("user_id, team_todos!inner(team_id, done_at)").eq("team_todos.team_id", teamId).is("team_todos.done_at", null)
-    : { data: [] };
+  // งานที่ถืออยู่ (ยังไม่เสร็จ) + อัปเดตประจำวันวันนี้ของแต่ละคน
+  const today = todayKey();
+  const [heldTasks, dailyRes] = teamId
+    ? await Promise.all([
+        supabase
+          .from("tasks")
+          .select("id, owner_id, task_participants(user_id), projects!inner(team_id)")
+          .eq("projects.team_id", teamId)
+          .is("deleted_at", null)
+          .neq("status", "done"),
+        supabase
+          .from("daily_updates")
+          .select("user_id, yesterday, today, blockers, away")
+          .eq("team_id", teamId)
+          .eq("date", today),
+      ])
+    : [{ data: [], error: null }, { data: [], error: null }];
+
+  if (heldTasks.error) console.error("[members:tasks]", heldTasks.error.code, heldTasks.error.message);
+  if (dailyRes.error) console.error("[members:daily]", dailyRes.error.code, dailyRes.error.message);
+
   const openCount = new Map<string, number>();
-  for (const r of (held.data ?? []) as { user_id: string }[]) openCount.set(r.user_id, (openCount.get(r.user_id) ?? 0) + 1);
+  for (const r of (heldTasks.data ?? []) as { id: string; owner_id: string | null; task_participants: { user_id: string }[] }[]) {
+    const holders = new Set<string>();
+    if (r.owner_id) holders.add(r.owner_id);
+    for (const p of r.task_participants ?? []) holders.add(p.user_id);
+    for (const uid of holders) openCount.set(uid, (openCount.get(uid) ?? 0) + 1);
+  }
+  type DailyRow = { user_id: string; yesterday: string; today: string; blockers: string; away: boolean };
+  const dailyMap = new Map<string, DailyRow>();
+  for (const d of (dailyRes.data ?? []) as DailyRow[]) {
+    dailyMap.set(d.user_id, d);
+  }
 
   const detailMap = new Map<string, DetailRow>();
   for (const d of (detailsRes.data ?? []) as DetailRow[]) {
     detailMap.set(d.user_id, d);
   }
 
-  // สร้าง signed URL สำหรับรูปบัตรของสมาชิกทุกคนพร้อมกัน
-  const photoEntries = await Promise.all(
-    ids.map(async (id) => {
-      const path = detailMap.get(id)?.photo_path;
-      if (!path) return [id, undefined] as const;
-      const signed = await supabase.storage.from("id-photos").createSignedUrl(path, 3600);
-      return [id, signed.data?.signedUrl] as const;
-    }),
-  );
-  const photoMap = new Map<string, string | undefined>(photoEntries);
+  // สร้าง signed URL สำหรับรูปบัตรของสมาชิกทุกคนในครั้งเดียว (ไม่ยิง N+1)
+  const photoPaths = ids
+    .map((id) => ({ id, path: detailMap.get(id)?.photo_path }))
+    .filter((x): x is { id: string; path: string } => Boolean(x.path));
+  const photoMap = new Map<string, string | undefined>();
+  if (photoPaths.length > 0) {
+    const signed = await supabase.storage.from("id-photos").createSignedUrls(
+      photoPaths.map((x) => x.path),
+      3600,
+    );
+    photoPaths.forEach((x, i) => {
+      const url = signed.data?.[i]?.signedUrl;
+      if (url) photoMap.set(x.id, url);
+    });
+  }
 
   // เรียงเอา "คุณ" ขึ้นก่อน แล้วตามด้วยลำดับการเข้าทีม
   const sortedIds = [...ids].sort((a, b) => {
@@ -96,6 +129,7 @@ async function MembersContent() {
 
   const members: TeamMemberItem[] = sortedIds.map((id) => {
     const d = detailMap.get(id);
+    const u = dailyMap.get(id);
     return {
       id,
       name: nameMap.get(id) ?? FORMER,
@@ -104,6 +138,14 @@ async function MembersContent() {
       joinedAt: joinedMap.get(id) ?? "",
       photoUrl: photoMap.get(id),
       lifeGoal: d?.life_goal ?? null,
+      dailyUpdate: u
+        ? {
+            yesterday: u.yesterday,
+            today: u.today,
+            blockers: u.blockers,
+            away: u.away,
+          }
+        : null,
       card: d
         ? {
             user_id: d.user_id,
@@ -147,11 +189,11 @@ export default function MembersPage() {
   return (
     <main className="relative min-h-dvh w-full bg-app px-3 py-5 sm:px-6">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
-        <header className="min-h-12 pr-16">
+        <header className="min-h-12 pr-32">
           <h1 className="text-2xl font-bold">สมาชิกในทีม</h1>
           <p className="text-sm text-ink-2">ดูรายชื่อ บัตรสมาชิก และเป้าหมายของเพื่อนร่วมทีมทุกคน</p>
         </header>
-        <Suspense fallback={<MembersPageSkeleton />}>
+        <Suspense fallback={<DuckLoading />}>
           <MembersContent />
         </Suspense>
       </div>

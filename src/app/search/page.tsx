@@ -10,7 +10,7 @@ export const metadata = { title: `${PAGE.search.title} | Calender` };
 
 export default function Page() {
   return (
-    <WorkShell title={PAGE.search.title} subtitle={<TaskTabs />} wide>
+    <WorkShell title={PAGE.search.title} tabs={<TaskTabs />} wide>
       <Suspense fallback={null}>
         <ProfileGate next="/search" />
       </Suspense>

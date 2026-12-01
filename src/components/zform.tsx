@@ -68,7 +68,8 @@ export function ZForm({
     optimistic,
     success,
     onDone: () => {
-      if (reset) form.reset(defaults);
+      // reset({}) ไม่ล้างช่องจริง ต้องระบุค่าว่างของทุกช่อง
+      if (reset) form.reset(Object.fromEntries(fields.map((f) => [f.name, defaults[f.name] ?? (f.type === "checkbox" ? false : "")])));
       onDone?.();
     },
   });

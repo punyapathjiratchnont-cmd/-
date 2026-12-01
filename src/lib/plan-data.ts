@@ -11,6 +11,8 @@ export type Project = ProjectNode & Shared & { update_every_days: number; create
 export type PlanItem = { id: string; title: string; done_at: string | null };
 export type PlanTask = TaskNode & {
   title: string;
+  /** สถานะตามระบบงาน (กองกลาง → ... → เสร็จ) */
+  status?: "pool" | "pending" | "todo" | "doing" | "review" | "done";
   tag?: string | null;
   milestone_id?: string | null;
   created_at?: string;
@@ -28,6 +30,8 @@ export type TodoDependency = { id: string; team_id: string; blocker_id: string; 
 export type SavedView = { id: string; team_id: string; name: string; filters: Record<string, unknown>; shared: boolean; created_by: string | null };
 export type PlanData = {
   ready: boolean;
+  /** โปรเจกต์ซ่อนของทีม ใช้แทน "ไม่มีโปรเจกต์" ตอนย้ายงาน */
+  inboxId?: string | null;
   me: string;
   teamId: string | null;
   members: { id: string; name: string }[];
@@ -61,28 +65,25 @@ export async function fetchPlan(db: SupabaseClient, meId?: string): Promise<Plan
   };
   if (!teamId) return empty;
 
-  const fetchTasksWithMilestone = async () => {
-    const rich = await db
-      .from("team_todos")
-      .select("id, title, tag, project_id, milestone_id, done_at, due_date, deadline, is_blocked, created_at, todo_items(id, title, done_at, created_at), todo_assignees(user_id)")
-      .eq("team_id", teamId)
+  // งานอ่านจากตาราง tasks (ตัวเดียวกับหน้า To-do) — งานในโปรเจกต์ inbox = งานโดดๆ
+  const inbox = await db.from("projects").select("id").eq("team_id", teamId).eq("is_inbox", true).maybeSingle();
+  if (inbox.error && NOT_READY.has(inbox.error.code)) return { ...empty, ready: false };
+  const inboxId = (inbox.data?.id as string | undefined) ?? null;
+  const fetchTasks = () =>
+    db
+      .from("tasks")
+      .select("id, title, project_id, milestone_id, status, owner_id, completed_at, due_date, deadline, is_blocked, created_at, projects!inner(team_id), checklist_items(id, title, done, created_at), task_participants(user_id)")
+      .eq("projects.team_id", teamId)
+      .is("deleted_at", null)
+      .is("parent_id", null)
       .order("created_at")
-      .order("created_at", { referencedTable: "todo_items" })
+      .order("created_at", { referencedTable: "checklist_items" })
       .limit(1000);
-    if (!rich.error || !NOT_READY.has(rich.error.code)) return rich;
-    return db
-      .from("team_todos")
-      .select("id, title, tag, project_id, done_at, due_date, deadline, is_blocked, created_at, todo_items(id, title, done_at, created_at), todo_assignees(user_id)")
-      .eq("team_id", teamId)
-      .order("created_at")
-      .order("created_at", { referencedTable: "todo_items" })
-      .limit(1000);
-  };
 
   const [goals, projects, tasks, members, depsRes, viewsRes] = await Promise.all([
     db.from("goals").select("id, parent_id, name, description, owner_id, target_date, status, health_override, archived").eq("team_id", teamId).order("created_at"),
-    db.from("projects").select("id, goal_id, name, description, owner_id, target_date, status, health_override, archived, update_every_days, created_at").eq("team_id", teamId).order("created_at"),
-    fetchTasksWithMilestone(),
+    db.from("projects").select("id, goal_id, name, description, owner_id, target_date, status, health_override, archived, update_every_days, created_at").eq("team_id", teamId).eq("is_inbox", false).order("created_at"),
+    fetchTasks(),
     db.from("team_members").select("user_id, profiles(display_name)").eq("team_id", teamId).order("created_at"),
     db.from("todo_dependencies").select("id, team_id, blocker_id, blocked_id").eq("team_id", teamId),
     db.from("saved_views").select("id, team_id, name, filters, shared, created_by").eq("team_id", teamId).order("created_at"),
@@ -122,18 +123,42 @@ export async function fetchPlan(db: SupabaseClient, meId?: string): Promise<Plan
     throw new Error(ERR.load);
   }
 
-  type TaskRow = Omit<PlanTask, "items" | "assignees"> & { todo_items: PlanItem[]; todo_assignees: { user_id: string }[] };
+  type TaskRow = {
+    id: string;
+    title: string;
+    project_id: string;
+    milestone_id: string | null;
+    status: string;
+    owner_id: string | null;
+    completed_at: string | null;
+    due_date: string | null;
+    deadline: string | null;
+    is_blocked: boolean;
+    created_at: string;
+    checklist_items: { id: string; title: string; done: boolean; created_at: string }[];
+    task_participants: { user_id: string }[];
+  };
   type UpdateRow = Omit<ProjectUpdate, "comments"> & { project_update_comments: UpdateComment[] };
   type MemberRow = { user_id: string; profiles: { display_name: string } | null };
   return {
     ...empty,
+    inboxId,
     members: ((members.data ?? []) as unknown as MemberRow[]).map((m) => ({ id: m.user_id, name: m.profiles?.display_name ?? "?" })),
     goals: (goals.data ?? []) as Goal[],
     projects: (projects.data ?? []) as Project[],
-    tasks: ((tasks.data ?? []) as unknown as TaskRow[]).map(({ todo_items, todo_assignees, ...t }) => ({
-      ...t,
-      items: todo_items,
-      assignees: todo_assignees.map((a) => a.user_id),
+    tasks: ((tasks.data ?? []) as unknown as TaskRow[]).map((t) => ({
+      id: t.id,
+      title: t.title,
+      project_id: t.project_id === inboxId ? null : t.project_id,
+      milestone_id: t.milestone_id,
+      status: t.status as PlanTask["status"],
+      done_at: t.status === "done" ? (t.completed_at ?? t.created_at) : null,
+      due_date: t.due_date,
+      deadline: t.deadline,
+      is_blocked: t.is_blocked,
+      created_at: t.created_at,
+      items: t.checklist_items.map((i) => ({ id: i.id, title: i.title, done_at: i.done ? i.created_at : null })),
+      assignees: [...new Set([...(t.owner_id ? [t.owner_id] : []), ...t.task_participants.map((p) => p.user_id)])],
     })),
     milestones: (milestones.data ?? []) as Milestone[],
     updates: ((updates.data ?? []) as unknown as UpdateRow[]).map(({ project_update_comments, ...u }) => ({ ...u, comments: project_update_comments })),

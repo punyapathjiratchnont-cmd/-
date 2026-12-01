@@ -27,9 +27,9 @@ export async function proxy(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims();
   const { pathname, search } = request.nextUrl;
-  // เปิดแอปแล้วเจอหน้าแรก (สรุปสถิติ) เสมอ
+  // เปิดแอปแล้วเจอหน้าปฏิทินเสมอ
   if (data?.claims && pathname === "/") {
-    const home = NextResponse.redirect(new URL("/stats", request.url));
+    const home = NextResponse.redirect(new URL("/my", request.url));
     response.cookies.getAll().forEach((cookie) => home.cookies.set(cookie));
     return home;
   }

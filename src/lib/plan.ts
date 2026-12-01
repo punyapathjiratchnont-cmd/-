@@ -15,8 +15,14 @@ export const UPDATE_HEALTH_LABEL: Record<UpdateHealth, string> = {
   none: "ยังไม่มีอัปเดต",
 };
 
+/** แปลง ISO UTC timestamp หรือ YYYY-MM-DD ให้เป็นวันที่ตามเวลาไทย (Asia/Bangkok) */
+function toBkkKey(isoOrKey: string): string {
+  if (!isoOrKey.includes("T")) return isoOrKey.slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date(isoOrKey));
+}
+
 export function daysBetween(fromIsoOrKey: string, toKey: string): number {
-  const fromKey = fromIsoOrKey.slice(0, 10);
+  const fromKey = toBkkKey(fromIsoOrKey);
   return Math.floor((Date.parse(`${toKey}T00:00:00Z`) - Date.parse(`${fromKey}T00:00:00Z`)) / 86_400_000);
 }
 
@@ -77,7 +83,8 @@ export function projectBurnup<T extends { done_at: string | null; created_at?: s
   projectCreatedAt: string,
   today: string,
 ): { points: BurnupPoint[]; projectedDate: string | null } {
-  const startKey = projectCreatedAt.slice(0, 10) <= today ? projectCreatedAt.slice(0, 10) : today;
+  const createdKey = toBkkKey(projectCreatedAt);
+  const startKey = createdKey <= today ? createdKey : today;
   const spanDays = Math.max(1, daysBetween(startKey, today));
   const steps = Math.min(8, Math.max(2, spanDays + 1));
   const points: BurnupPoint[] = [];
@@ -87,8 +94,8 @@ export function projectBurnup<T extends { done_at: string | null; created_at?: s
     const d = new Date(`${startKey}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() + offset);
     const key = d.toISOString().slice(0, 10);
-    const scope = tasks.filter((t) => (t.created_at ? t.created_at.slice(0, 10) <= key : true)).length;
-    const done = tasks.filter((t) => Boolean(t.done_at) && t.done_at!.slice(0, 10) <= key).length;
+    const scope = tasks.filter((t) => (t.created_at ? toBkkKey(t.created_at) <= key : true)).length;
+    const done = tasks.filter((t) => Boolean(t.done_at) && toBkkKey(t.done_at!) <= key).length;
     points.push({ date: key, scope, done });
   }
 

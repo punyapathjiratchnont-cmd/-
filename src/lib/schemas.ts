@@ -90,7 +90,22 @@ export const FORMS = {
   savedViewCreate: z.object({
     teamId: id,
     name: required(60, ERR.needName),
-    filters: z.string().max(2000),
+    filters: z
+      .string()
+      .max(2000)
+      .transform((v, ctx) => {
+        try {
+          const parsed = JSON.parse(v) as unknown;
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+            ctx.addIssue({ code: "custom", message: ERR.invalid });
+            return z.NEVER;
+          }
+          return parsed as Record<string, unknown>;
+        } catch {
+          ctx.addIssue({ code: "custom", message: ERR.invalid });
+          return z.NEVER;
+        }
+      }),
     shared: flag,
   }),
 
@@ -137,8 +152,34 @@ export const FORMS = {
   watch: z.object({ id, watching: flag }),
   pollOption: z.object({ id, startsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, { error: ERR.pickDateTime }) }),
   vote: z.object({ optionId: id, voted: flag }),
-  daily: z.object({ teamId: id, yesterday: text(2000), today: text(2000), blockers: text(1000), away: flag }),
-  prefs: z.object({ quietStart: optTime, quietEnd: optTime }).catchall(z.union([z.boolean(), z.string()])),
+  daily: z.object({
+    teamId: id,
+    yesterday: text(2000),
+    today: text(2000),
+    blockers: text(1000),
+    away: flag,
+    taggedTodoIds: z
+      .string()
+      .optional()
+      .transform((v) => {
+        if (!v) return [] as string[];
+        try {
+          const arr = JSON.parse(v) as unknown;
+          if (!Array.isArray(arr)) return [] as string[];
+          return arr
+            .filter((x): x is string => typeof x === "string" && z.uuid().safeParse(x).success)
+            .slice(0, 20);
+        } catch {
+          return [] as string[];
+        }
+      }),
+  }),
+  prefs: z
+    .object({ quietStart: optTime, quietEnd: optTime })
+    .catchall(z.union([z.boolean(), z.string()]))
+    .refine((d) => Boolean(d.quietStart) === Boolean(d.quietEnd), {
+      message: "กรุณาระบุทั้งเวลาเริ่มและเวลาสิ้นสุดของช่วงห้ามรบกวน",
+    }),
   none: z.object({}),
 
   // ---------- ปฏิทินทีม ----------
@@ -172,7 +213,7 @@ export const FORMS = {
     phone: z
       .string({ error: ERR.badPhone })
       .refine(isRealPhone, { error: ERR.badPhone })
-      .transform((v) => v.replace(/[s-]/g, "")),
+      .transform((v) => v.replace(/[\s-]/g, "")),
     school: required(120, ERR.needSchool).refine(isRealSchool, { error: ERR.badSchool }),
     photo: z.literal("yes", { error: ERR.needPhoto }),
     cardColor: z.enum(["purple", "red", "green", "sky", "yellow", "navy", "orange"]),

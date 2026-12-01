@@ -15,7 +15,7 @@ import {
 } from "@/app/work/actions";
 import { Avatar, groupClass, rowClass, sectionTitleClass } from "@/components/team-ui";
 import { ActionButton, ZForm } from "@/components/zform";
-import { Attachments } from "@/components/work/attachments";
+import { TaskFiles } from "@/components/todo/todo-attachments";
 import { ClaimButton, PostponeAnswer, RespondButtons } from "@/components/work/respond-actions";
 import { ReviewPanel } from "@/components/work/review-panel";
 import { TaskCollab } from "@/components/work/task-collab";
@@ -269,7 +269,7 @@ export function TaskDetail({ id, panel = false }: { id: string; panel?: boolean 
         />
       </section>
 
-      <Attachments taskId={id} files={data.files} />
+      <TaskFiles taskId={id} />
 
       <details className="rounded-2xl bg-surface p-4">
         <summary className="cursor-pointer text-base font-bold">{SECTION.editDetails}</summary>

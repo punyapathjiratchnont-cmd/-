@@ -2,11 +2,12 @@
 
 // กติกาทั้งหมด (ใครตอบรับได้ สถานะไหนไปไหนได้) บังคับในฐานข้อมูล
 // ที่นี่ตรวจข้อมูลด้วย schema ชุดเดียวกับฟอร์มในเบราว์เซอร์ แล้วส่งการแจ้งเตือนที่เกิดขึ้นตามหลัง
+import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import type { FormState } from "@/app/actions";
 import { getCurrentUser } from "@/lib/auth";
-import { dispatchNotifications, sendPush } from "@/lib/push";
+import { dispatchNotifications, isAllowedPushEndpoint, sendPush } from "@/lib/push";
 import { parseForm, type FormName, type FormValues } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { parseQuickAdd } from "@/lib/tasks";
@@ -200,13 +201,36 @@ export async function submitDaily(_prev: FormState, formData: FormData): Promise
   const parsed = parseForm("daily", formData);
   if (!parsed.ok) return { error: parsed.error };
   const d = parsed.data;
-  const { error } = await (await db()).rpc("submit_daily", {
+  const user = await getCurrentUser();
+  const client = await db();
+  const { error } = await client.rpc("submit_daily", {
     p_team_id: d.teamId,
     p_yesterday: d.away ? "" : d.yesterday,
     p_today: d.away ? "" : d.today,
     p_blockers: d.away ? "" : d.blockers,
     p_away: d.away,
   });
+  // ส่งแล้ว = การเตือนให้อัปเดตไม่ต้องค้างบนกระดิ่งอีก + ส่งอัปเดตไปที่งานที่แท็กไว้
+  if (!error) {
+    await client.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", user.id).eq("type", "daily_reminder").is("read_at", null);
+    if (!d.away && d.taggedTodoIds.length > 0) {
+      const parts: string[] = [];
+      if (d.today) parts.push(`วันนี้: ${d.today}`);
+      if (d.yesterday) parts.push(`เมื่อวาน: ${d.yesterday}`);
+      if (d.blockers) parts.push(`ติดขัด: ${d.blockers}`);
+      const summary = parts.length ? `อัปเดตประจำวัน\n${parts.join("\n")}` : "อัปเดตประจำวัน";
+      const body = summary.slice(0, 2000);
+      const results = await Promise.all(
+        d.taggedTodoIds.map((taskId) =>
+          client.from("comments").insert({ task_id: taskId, author_id: user.id, body }),
+        ),
+      );
+      for (const r of results) {
+        if (r.error) console.error("[submitDaily:comment]", r.error.code, r.error.message);
+      }
+    }
+    revalidatePath("/members");
+  }
   return done(error, d.away ? MSG.dailyAway : MSG.dailySent);
 }
 
@@ -222,12 +246,22 @@ export async function markAllRead(): Promise<FormState> {
 
 export async function savePushSubscription(sub: { endpoint: string; p256dh: string; auth: string }): Promise<FormState> {
   const parsed = z.object({ endpoint: z.url().max(1000), p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }).safeParse(sub);
-  if (!parsed.success) return { error: ERR.badDevice };
+  if (!parsed.success || !isAllowedPushEndpoint(parsed.data.endpoint)) return { error: ERR.badDevice };
   const user = await getCurrentUser();
   const supabase = await createClient();
-  await supabase.from("push_subscriptions").delete().eq("endpoint", parsed.data.endpoint);
-  const { error } = await supabase.from("push_subscriptions").insert({ user_id: user.id, ...parsed.data });
-  return error ? { error: friendly(error) } : { message: MSG.pushOn };
+  const rpc = await supabase.rpc("upsert_push_subscription", {
+    p_endpoint: parsed.data.endpoint,
+    p_p256dh: parsed.data.p256dh,
+    p_auth: parsed.data.auth,
+  });
+  if (!rpc.error) return { message: MSG.pushOn };
+  // Fallback หากยังไม่ได้รัน SQL upsert_push_subscription
+  if (rpc.error.code === "PGRST202") {
+    await supabase.from("push_subscriptions").delete().eq("endpoint", parsed.data.endpoint);
+    const { error } = await supabase.from("push_subscriptions").insert({ user_id: user.id, ...parsed.data });
+    return error ? { error: friendly(error) } : { message: MSG.pushOn };
+  }
+  return { error: friendly(rpc.error) };
 }
 
 export async function sendTestPush(): Promise<FormState> {

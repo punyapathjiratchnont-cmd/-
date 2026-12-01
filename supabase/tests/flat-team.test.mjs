@@ -40,19 +40,21 @@ test("ไม่มีผู้ดูแล: ทุกคนสิทธิ์เ
 });
 
 test("ออกจากทีม: งานค้างกลับกองกลาง เพื่อนได้แจ้งเตือน ประวัติและคอมเมนต์ยังอยู่", async () => {
-  const [{ id: todo }] = await rows(amy, "select public.create_todo(gen_random_uuid(), $1, 'งาน', '', '', null, null, 4::smallint, '{}', $2::uuid[], '{}') as id", [team, [ann]]);
-  await as(ann, "insert into public.todo_comments (todo_id, body) values ($1, 'ฝากด้วย')", [todo]);
-  assert.equal((await rows(amy, "select central from public.team_todos where id = $1", [todo]))[0].central, false);
+  const [{ id: inbox }] = await rows(amy, "select id from public.projects where team_id = $1 and is_inbox", [team]);
+  const [{ id: task }] = await rows(amy, "select public.create_task($1, 'งาน', $2) as id", [inbox, ann]);
+  await as(ann, "select public.respond_task($1, 'accept')", [task]);
+  await as(ann, "insert into public.comments (task_id, author_id, body) values ($1, $2, 'ฝากด้วย')", [task, ann]);
+  assert.equal((await rows(amy, "select status from public.tasks where id = $1", [task]))[0].status, "todo");
 
   assert.equal(await affected(ann, "delete from public.team_members where user_id = $1", [ann]), 1);
 
-  assert.equal((await rows(amy, "select central from public.team_todos where id = $1", [todo]))[0].central, true);
-  assert.deepEqual(await rows(amy, "select * from public.todo_assignees where todo_id = $1", [todo]), []);
+  const [moved] = await rows(amy, "select status, owner_id from public.tasks where id = $1", [task]);
+  assert.deepEqual(moved, { status: "pool", owner_id: null });
   const notes = await rows(ben, "select type, body from public.notifications where type = 'member_left'");
   assert.equal(notes.length, 1);
   assert.match(notes[0].body, /แอน/);
-  const [comment] = await rows(amy, "select created_by from public.todo_comments where todo_id = $1", [todo]);
-  assert.equal(comment.created_by, ann); // ยังอยู่ แต่อ่านชื่อไม่ได้แล้ว → หน้าจอแสดง "อดีตสมาชิก"
+  const [comment] = await rows(amy, "select author_id from public.comments where task_id = $1", [task]);
+  assert.equal(comment.author_id, ann); // ยังอยู่ แต่อ่านชื่อไม่ได้แล้ว → หน้าจอแสดง "อดีตสมาชิก"
   assert.deepEqual(await rows(amy, "select display_name from public.profiles where id = $1", [ann]), []);
-  assert.deepEqual(await rows(ann, "select * from public.team_todos"), []);
+  assert.deepEqual(await rows(ann, "select * from public.tasks"), []);
 });

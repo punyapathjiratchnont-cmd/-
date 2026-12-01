@@ -1,3 +1,4 @@
+import { DuckLoading } from "@/components/duck-loading";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -28,7 +29,7 @@ export default function TeamPage(props: PageProps<"/teams/[teamId]">) {
     <Paper>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-[18px]">
         <Link href="/teams" className="text-[13px] text-ink-2 hover:text-brand">{PAGE.teams.allTeams}</Link>
-        <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-subtle" />}>
+        <Suspense fallback={<DuckLoading />}>
           <Team params={props.params} />
         </Suspense>
       </div>

@@ -25,10 +25,10 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
             ลองใหม่อีกครั้ง
           </button>
           <Link
-            href="/stats"
+            href="/my"
             className="inline-flex h-11 items-center justify-center rounded-xl border border-line bg-surface px-5 text-sm font-semibold text-ink transition hover:bg-subtle"
           >
-            กลับหน้าแรก
+            กลับหน้าปฏิทิน
           </Link>
         </div>
       </div>

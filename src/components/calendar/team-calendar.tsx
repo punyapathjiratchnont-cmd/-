@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { Calendar as CalendarIcon, Check, Clock, Palette, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { createPoint, deletePoint, setPointDone, updatePoint } from "@/app/calendar/actions";
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ActionButton } from "@/components/zform";
 import { useAction } from "@/hooks/use-action";
-import { useCalendar } from "@/hooks/use-work";
+import { useCalendar, useWork } from "@/hooks/use-work";
 import {
   encodePointTitle,
   GOAL_COLOR_KEYS,
@@ -24,10 +25,10 @@ import {
 } from "@/lib/calendar";
 import { formatDayWithYear, pad, parseKey } from "@/lib/date";
 import { qk } from "@/lib/queries";
-import { CAL } from "@/lib/th";
+import { CAL, STATUS } from "@/lib/th";
 import { showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import { todayKey } from "@/lib/work";
+import { STATUS_TONE, todayKey, type TeamTask } from "@/lib/work";
 
 type Open = { kind: "day"; date: string } | { kind: "edit"; id: string } | null;
 
@@ -293,7 +294,14 @@ function CalendarEventForm({
 
 export function TeamCalendar() {
   const { ready, teamId, goals, points, topics } = useCalendar();
+  const { tasks, projects, names } = useWork();
   const today = todayKey();
+  // งานที่มีวันกำหนดของทีมนี้ แสดงคู่กับรายการปฏิทิน
+  const teamProjects = new Set(projects.filter((p) => p.team_id === teamId).map((p) => p.id));
+  const tasksByDay = new Map<string, TeamTask[]>();
+  for (const t of tasks) {
+    if (t.due_date && teamProjects.has(t.project_id)) tasksByDay.set(t.due_date, [...(tasksByDay.get(t.due_date) ?? []), t]);
+  }
   const [view, setView] = useState(() => monthOf(today));
   const [open, setOpen] = useState<Open>(null);
 
@@ -319,6 +327,7 @@ export function TeamCalendar() {
   const monthTopicTitles = monthTopics.map((t) => t.title);
   const editingPoint = open?.kind === "edit" ? points.find((p) => p.id === open.id) : undefined;
   const dayPoints = open?.kind === "day" ? (byDay.get(open.date) ?? []) : [];
+  const dayTasks = open?.kind === "day" ? (tasksByDay.get(open.date) ?? []) : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -348,6 +357,11 @@ export function TeamCalendar() {
         <div key={monthKey} className="ui-pop-in grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-line bg-line">
           {monthCells(view.year, view.month).map((key) => {
             const list = byDay.get(key) ?? [];
+            const due = tasksByDay.get(key) ?? [];
+            const texts = [...list.map((p) => parsePointTitle(p.title).text), ...due.map((t) => `${CAL.dueTask} ${t.title}`)];
+            // ช่องหนึ่งแสดงได้ 3 บรรทัด รายการปฏิทินก่อน แล้วต่อด้วยงาน
+            const shownTasks = due.slice(0, Math.max(0, 3 - list.length));
+            const hidden = list.length + due.length - Math.min(list.length, 3) - shownTasks.length;
             const inMonth = parseKey(key).getMonth() === view.month;
             return (
               <button
@@ -355,7 +369,7 @@ export function TeamCalendar() {
                 type="button"
                 onClick={() => setOpen({ kind: "day", date: key })}
                 disabled={Boolean(problem)}
-                aria-label={`${formatDayWithYear(key)}${list.length ? `: ${list.map((p) => parsePointTitle(p.title).text).join(", ")}` : ""}`}
+                aria-label={`${formatDayWithYear(key)}${texts.length ? `: ${texts.join(", ")}` : ""}`}
                 className={cn(
                   "flex min-h-16 min-w-0 cursor-pointer flex-col items-stretch justify-start gap-1 p-1 text-left transition-colors hover:bg-brand-soft/60 disabled:cursor-default sm:min-h-28 sm:p-1.5",
                   inMonth ? "bg-surface" : "bg-subtle text-ink-3",
@@ -389,7 +403,13 @@ export function TeamCalendar() {
                     </span>
                   );
                 })}
-                {list.length > 3 ? <span className="px-1 text-[11px] font-medium text-ink-2">+{list.length - 3}</span> : null}
+                {shownTasks.map((t) => (
+                  <span key={t.id} className={cn("flex min-w-0 items-center gap-1 rounded-md border border-line bg-subtle px-1 text-[11px] font-medium leading-5 text-ink", t.status === "done" && "line-through opacity-50")}>
+                    <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", STATUS_TONE[t.status].rail)} />
+                    <span className="truncate">{t.title}</span>
+                  </span>
+                ))}
+                {hidden > 0 ? <span className="px-1 text-[11px] font-medium text-ink-2">+{hidden}</span> : null}
               </button>
             );
           })}
@@ -496,6 +516,29 @@ export function TeamCalendar() {
                           </li>
                         );
                       })}
+                    </ul>
+                  </div>
+                ) : null}
+
+                {dayTasks.length ? (
+                  <div className="flex flex-col gap-1.5 border-b border-line pb-4">
+                    <p className="text-xs font-bold tracking-wide text-ink-2">{CAL.dueTasks(dayTasks.length)}</p>
+                    <ul className="flex flex-col gap-1.5">
+                      {dayTasks.map((t) => (
+                        <li key={t.id}>
+                          <Link href={`/task/${t.id}`} onClick={close} className="flex min-h-11 items-center gap-2.5 rounded-xl border border-line bg-app/50 px-3 py-2 hover:bg-brand-soft">
+                            <span aria-hidden="true" className={cn("size-3 shrink-0 rounded-full", STATUS_TONE[t.status].rail)} />
+                            <span className="min-w-0 flex-1">
+                              <span className={cn("block truncate text-sm font-semibold", t.status === "done" && "text-ink-3 line-through")}>{t.title}</span>
+                              <span className="block text-xs text-ink-2">
+                                {STATUS[t.status]}
+                                {t.owner_id ? ` · ${names[t.owner_id] ?? ""}` : ""}
+                                {t.due_time ? ` · ${t.due_time.slice(0, 5)}` : ""}
+                              </span>
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
                     </ul>
                   </div>
                 ) : null}

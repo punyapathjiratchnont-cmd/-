@@ -53,26 +53,36 @@ export async function archiveProject(_prev: FormState, form: FormData) {
 }
 
 export async function addProjectTask(_prev: FormState, form: FormData) {
-  return teamWrite("planTaskAdd", form, (db, d) =>
-    // ไม่ระบุคนทำ = งานกลาง ใครก็กดรับได้
-    db.from("team_todos").insert({ id: d.id, team_id: d.teamId, project_id: d.projectId, title: d.title, due_date: d.due, central: true }).select("id"),
-  );
+  return teamWrite("planTaskAdd", form, async (db, d) => {
+    // ไม่ระบุคนทำ = เข้ากองกลาง ใครก็หยิบได้ (สถานะตรวจที่ฐานข้อมูล)
+    const { data, error } = await db.rpc("create_task", { p_project_id: d.projectId, p_title: d.title, p_owner_id: null, p_due_date: d.due });
+    return { data: data ? [data] : null, error };
+  });
 }
+/** ไม่ระบุโปรเจกต์ = งานโดดๆ (อยู่ในโปรเจกต์ซ่อนของทีม) */
 export async function moveTask(_prev: FormState, form: FormData) {
-  return teamWrite("planTaskMove", form, (db, d) => db.from("team_todos").update({ project_id: d.projectId }).eq("id", d.id).select("id"));
+  return teamWrite("planTaskMove", form, async (db, d) => {
+    let target = d.projectId;
+    if (!target) {
+      const task = await db.from("tasks").select("projects!inner(team_id)").eq("id", d.id).maybeSingle();
+      const teamId = (task.data?.projects as unknown as { team_id: string } | null)?.team_id;
+      const inbox = teamId ? await db.from("projects").select("id").eq("team_id", teamId).eq("is_inbox", true).maybeSingle() : null;
+      target = (inbox?.data?.id as string | undefined) ?? null;
+      if (!target) return { data: null, error: task.error ?? { message: "no inbox" } };
+    }
+    return db.from("tasks").update({ project_id: target }).eq("id", d.id).select("id");
+  });
 }
 export async function updateTaskDates(_prev: FormState, form: FormData) {
   return teamWrite("planTaskDates", form, (db, d) =>
-    db.from("team_todos").update({ due_date: d.dueDate, deadline: d.deadline }).eq("id", d.id).select("id"),
+    db.from("tasks").update({ due_date: d.dueDate, deadline: d.deadline }).eq("id", d.id).select("id"),
   );
 }
 export async function setTaskMilestone(_prev: FormState, form: FormData) {
-  return teamWrite("planTaskMilestone", form, (db, d) =>
-    db.from("team_todos").update({ milestone_id: d.milestoneId }).eq("id", d.id).select("id"),
-  );
+  return teamWrite("planTaskMilestone", form, (db, d) => db.from("tasks").update({ milestone_id: d.milestoneId }).eq("id", d.id).select("id"));
 }
 export async function setTaskBlocked(_prev: FormState, form: FormData) {
-  return teamWrite("planTaskBlocked", form, (db, d) => db.from("team_todos").update({ is_blocked: d.blocked }).eq("id", d.id).select("id"));
+  return teamWrite("planTaskBlocked", form, (db, d) => db.from("tasks").update({ is_blocked: d.blocked }).eq("id", d.id).select("id"));
 }
 
 export async function addMilestone(_prev: FormState, form: FormData) {
@@ -103,7 +113,7 @@ export async function convertMilestoneToProject(_prev: FormState, form: FormData
       })
       .select("id");
     if (created.error) return created;
-    await db.from("team_todos").update({ project_id: d.newProjectId, milestone_id: null }).eq("milestone_id", d.id);
+    await db.from("tasks").update({ project_id: d.newProjectId, milestone_id: null }).eq("milestone_id", d.id);
     await db.from("project_milestones").delete().eq("id", d.id);
     return created;
   });
@@ -144,7 +154,7 @@ export async function removeDependency(_prev: FormState, form: FormData) {
 }
 export async function createSavedView(_prev: FormState, form: FormData) {
   return teamWrite("savedViewCreate", form, (db, d) =>
-    db.from("saved_views").insert({ team_id: d.teamId, name: d.name, filters: JSON.parse(d.filters), shared: d.shared }).select("id"),
+    db.from("saved_views").insert({ team_id: d.teamId, name: d.name, filters: d.filters, shared: d.shared }).select("id"),
   );
 }
 export async function deleteSavedView(_prev: FormState, form: FormData) {

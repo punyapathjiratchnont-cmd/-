@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import type { FormState } from "@/app/actions";
 import { getCurrentUser } from "@/lib/auth";
 import { parseForm } from "@/lib/schemas";
@@ -9,7 +10,7 @@ import { ERR } from "@/lib/th";
 /** สีอวาตาร์ในทีม (4 โทน) ตามสีบัตรที่เลือก */
 const AVATAR_OF = { purple: "brand", red: "todo", green: "done", sky: "brand", yellow: "pending", navy: "brand", orange: "pending" } as const;
 
-const TEAM_ACCESS_CODE = "2481012";
+const TEAM_ACCESS_CODE = (process.env.TEAM_ACCESS_CODE ?? "2481012").trim();
 
 /** บันทึกบัตรสมาชิก: ข้อมูลส่วนตัวเก็บใน profile_details แล้วไปขั้นตอนกรอกรหัสเข้าทีมต่อ */
 export async function saveProfile(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -46,7 +47,8 @@ export async function saveProfile(_prev: FormState, formData: FormData): Promise
     .update({ display_name: d.name, avatar_color: AVATAR_OF[d.cardColor] })
     .eq("id", user.id);
   if (error) return { error: error.code === "23514" ? ERR.needName : ERR.generic };
-  // ยังไม่ตั้ง onboarded_at — ต้องกรอกรหัสเข้าทีม (2481012) และเป้าหมายในชีวิตให้ครบก่อน
+  revalidatePath("/members");
+  // ยังไม่ตั้ง onboarded_at — ต้องกรอกรหัสเข้าทีมและเป้าหมายในชีวิตให้ครบก่อน
   return { message: "ok" };
 }
 
@@ -101,6 +103,7 @@ export async function completeOnboarding(_prev: FormState, formData: FormData): 
     .eq("id", user.id);
   if (error) return { error: ERR.generic };
 
+  revalidatePath("/members");
   return { message: "ok" };
 }
 
@@ -120,5 +123,6 @@ export async function updateLifeGoal(_prev: FormState, formData: FormData): Prom
     console.error("[update_life_goal]", error.code, error.message);
     return { error: ERR.generic };
   }
+  revalidatePath("/members");
   return { message: "บันทึกเป้าหมายแล้ว" };
 }

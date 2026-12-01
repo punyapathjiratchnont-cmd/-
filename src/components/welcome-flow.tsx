@@ -92,6 +92,7 @@ export function WelcomeFlow({
   photoUrl,
   defaults,
   hasCard,
+  isOnboarded = false,
   initialLifeGoal,
 }: {
   userId: string;
@@ -108,10 +109,11 @@ export function WelcomeFlow({
     cardColor: string;
   };
   hasCard: boolean;
+  isOnboarded?: boolean;
   initialLifeGoal: string;
 }) {
   const router = useRouter();
-  const [step, setStep] = useState<OnboardingStep>(hasCard ? "team-code" : "profile");
+  const [step, setStep] = useState<OnboardingStep>(isOnboarded ? "profile" : hasCard ? "team-code" : "profile");
   const [digits, setDigits] = useState<string[]>(() => Array(CODE_LENGTH).fill(""));
   const [verifiedCode, setVerifiedCode] = useState("");
   const [lifeGoal, setLifeGoal] = useState(initialLifeGoal);
@@ -204,12 +206,12 @@ export function WelcomeFlow({
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-      <StepIndicator step={step} />
+      {!isOnboarded ? <StepIndicator step={step} /> : null}
 
       {step === "profile" ? (
         <div key="step-profile" className="duck-card-enter flex flex-col gap-3">
           <h1 className="card-title-in text-center text-[26px] font-bold leading-10">
-            ทำบัตรสมาชิกของคุณ
+            {isOnboarded ? "แก้ไขบัตรสมาชิกของคุณ" : "ทำบัตรสมาชิกของคุณ"}
           </h1>
           <IdCardForm
             userId={userId}
@@ -217,7 +219,14 @@ export function WelcomeFlow({
             next={next}
             photoUrl={photoUrl}
             defaults={defaults}
-            onComplete={() => setStep("team-code")}
+            onComplete={() => {
+              if (isOnboarded) {
+                router.push(next);
+                router.refresh();
+              } else {
+                setStep("team-code");
+              }
+            }}
           />
         </div>
       ) : step === "team-code" ? (

@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, House, KanbanSquare, ListTodo, Sun, UserCheck, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ListTodo, Sun, UserCheck, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NotificationBell } from "@/components/notification-bell";
@@ -9,9 +9,7 @@ import { cn } from "@/lib/utils";
 
 /** โหมดทั้งหมดของแอป — เพิ่มโหมดใหม่ที่นี่ที่เดียว (short = ชื่อในเม็ดยาของหน้าที่เปิดอยู่) */
 const ITEMS: { href: string; label: string; short: string; icon: LucideIcon }[] = [
-  { href: "/stats", label: "หน้าแรก", short: "หน้าแรก", icon: House },
   { href: "/my", label: MODES.calendar, short: "ปฏิทิน", icon: CalendarDays },
-  { href: "/tasks", label: "งาน", short: "งาน", icon: KanbanSquare },
   { href: "/todo", label: MODES.todo, short: "To-do", icon: ListTodo },
   { href: "/daily", label: "อัปเดตประจำวัน", short: "รายวัน", icon: Sun },
   { href: "/team", label: "ภาพรวมทีม", short: "ภาพรวม", icon: UserCheck },
@@ -25,7 +23,8 @@ const ITEMS: { href: string; label: string; short: string; icon: LucideIcon }[] 
 export function ModeBar() {
   const pathname = usePathname();
   const inGoalsSubroute = pathname.startsWith("/goals/");
-  const inTasksSubroute = pathname.startsWith("/tasks/") || pathname === "/pool" || pathname === "/search";
+  // บอร์ดทีมและค้นหาเป็นแท็บย่อยของ To-do
+  const inTasksSubroute = pathname.startsWith("/tasks/") || pathname === "/search";
   if (!inGoalsSubroute && !inTasksSubroute && !ITEMS.some((item) => item.href === pathname)) return null;
 
   return (
@@ -36,7 +35,7 @@ export function ModeBar() {
         className="mode-bar ui-pop-in fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto flex w-max max-w-[calc(100%-1rem)] items-center gap-1 overflow-x-auto rounded-2xl border border-line bg-surface/95 p-1.5 shadow-lg backdrop-blur-md"
       >
         {ITEMS.map(({ href, label, short, icon: Icon }) => {
-          const active = pathname === href || (href === "/todo" && inGoalsSubroute) || (href === "/tasks" && inTasksSubroute);
+          const active = pathname === href || (href === "/todo" && (inGoalsSubroute || inTasksSubroute));
           return (
             <Link
               key={href}

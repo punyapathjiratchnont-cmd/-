@@ -90,6 +90,6 @@ test("ออกจากทีมได้แม้เป็นคนสร้�
 
 test("สมาชิกลบทีมได้ ข้อมูลในทีมหายตาม และทีมอื่นไม่กระทบ", async () => {
   assert.equal(await affected(amy, "delete from public.teams where id = $1", [teamA]), 1);
-  const { rows: left } = await db.query("select team_id from public.projects");
+  const { rows: left } = await db.query("select team_id from public.projects where not is_inbox");
   assert.deepEqual(left.map((r) => r.team_id), [teamB]);
 });

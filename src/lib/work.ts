@@ -9,6 +9,7 @@ export type TaskType = "single" | "split" | "together" | "checklist";
 export type TeamTask = {
   id: string;
   project_id: string;
+  milestone_id?: string | null;
   parent_id: string | null;
   task_type: TaskType;
   coordinator_id: string | null;
@@ -35,7 +36,14 @@ export type TeamTask = {
   deleted_at: string | null;
 };
 
-export type WorkProject = { id: string; name: string; team_id: string };
+export type WorkProject = {
+  id: string;
+  name: string;
+  team_id: string;
+  /** โปรเจกต์ซ่อนของทีม = "ไม่มีโปรเจกต์" (มีหลังรัน SQL รวมระบบงาน) */
+  is_inbox?: boolean;
+  goal_id?: string | null;
+};
 export type Member = { team_id: string; user_id: string; name: string };
 
 export const STATUS_LABEL: Record<Status, string> = STATUS;

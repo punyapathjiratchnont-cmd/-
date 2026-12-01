@@ -2,6 +2,7 @@
 // แล้ว Push / อีเมล / ช่องทางอื่นในอนาคตอ่านจากที่เดียวกัน) — RLS ให้อ่านและทำเครื่องหมายอ่านแล้วได้เฉพาะของตัวเอง
 // สรุปแผนเดือนใหม่เป็นหน้าต่างเด้งแยก คำนวณจากปฏิทินโดยตรง
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { safePath } from "@/lib/safe-path";
 import { parsePointTitle } from "@/lib/calendar";
 import { formatDay } from "@/lib/date";
 import { ALERT, CAL } from "@/lib/th";
@@ -93,7 +94,7 @@ export async function fetchAlerts(db: SupabaseClient): Promise<AlertData> {
     title: n.body,
     lines: n.count > 1 ? [ALERT.more(n.count)] : [],
     at: Date.parse(n.created_at),
-    href: n.url || "/tasks",
+    href: safePath(n.url, "/todo"),
     unread: !n.read_at,
   }));
   return { me, alerts, unread: unread.count ?? alerts.filter((a) => a.unread).length, summary };

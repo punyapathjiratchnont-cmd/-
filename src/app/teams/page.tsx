@@ -1,3 +1,4 @@
+import { DuckLoading } from "@/components/duck-loading";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -17,8 +18,11 @@ export default function TeamsPage() {
   return (
     <Paper>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-[18px]">
+        <Link href="/my" className="self-start text-sm font-semibold text-ink-2 hover:text-brand">
+          ← กลับหน้าหลัก
+        </Link>
         <h1 className="text-[30px] font-bold leading-[44px]">{PAGE.teams.title}</h1>
-        <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-subtle" />}>
+        <Suspense fallback={<DuckLoading />}>
           <Teams />
         </Suspense>
       </div>

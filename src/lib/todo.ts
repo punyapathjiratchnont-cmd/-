@@ -16,6 +16,8 @@ export type Todo = {
   central: boolean;
   created_by: string | null;
   commentCount: number;
+  status?: "pool" | "pending" | "todo" | "doing" | "review" | "done";
+  project_id?: string;
 };
 export type TodoMember = { id: string; name: string; photoUrl?: string; color?: string };
 export type TodoData = { ready: boolean; me: string; teamId: string | null; members: TodoMember[]; todos: Todo[] };

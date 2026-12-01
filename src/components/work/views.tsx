@@ -1,18 +1,20 @@
 "use client";
 
+import { Check, Tag } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { markAllRead, offerHelp, resolveHelp, submitDaily } from "@/app/work/actions";
 import { Avatar, groupClass, rowClass, sectionTitleClass } from "@/components/team-ui";
-import { buttonClass } from "@/components/ui-classes";
+import { buttonClass, inputClass } from "@/components/ui-classes";
 import { ActionButton, ZForm } from "@/components/zform";
+import { AttentionCards } from "@/components/work/attention";
 import { Board } from "@/components/work/board";
 import { NewTaskForm } from "@/components/work/new-task-form";
-import { PostponeAnswer, RespondButtons } from "@/components/work/respond-actions";
 import { ShowMore } from "@/components/work/show-more";
 import { TaskRow } from "@/components/work/task-row";
 import { NeedProject } from "@/components/work/need-project";
-import { useDaily, useNotifications, useTeamDay, useWork } from "@/hooks/use-work";
+import { useDaily, useNotifications, useTeamDay, useTodos, useWork } from "@/hooks/use-work";
 import { qk, type Notification } from "@/lib/queries";
 import { ACTION, FIELD, NAV, SECTION, STATUS, TEXT } from "@/lib/th";
 import { dailyPrefill } from "@/lib/daily-prefill";
@@ -20,105 +22,6 @@ import { compareWork, formatDay, todayKey, type TeamTask } from "@/lib/work";
 
 const chip = (active: boolean) =>
   `rounded-full px-3.5 py-1.5 text-[13px] font-semibold ${active ? "bg-brand text-on-brand" : "bg-surface text-ink-2 hover:bg-subtle"}`;
-
-// ---------------------------------------------------------------------------
-// งานของฉัน (M1)
-// ---------------------------------------------------------------------------
-export function MyView() {
-  const { me, projects, members, tasks, names, colors, progress, participants } = useWork();
-  if (!projects.length) return <NeedProject />;
-  const today = todayKey();
-  const mine = tasks.filter((t) => t.owner_id === me).sort(compareWork);
-  const waiting = mine.filter((t) => t.status === "pending");
-  const postpones = tasks.filter((t) => t.status === "pending" && t.assigned_by === me && t.proposed_due_date);
-  const open = mine.filter((t) => t.status !== "pending" && t.status !== "done");
-  const toReview = tasks.filter((t) => t.status === "review" && t.reviewer_id === me);
-  const joined = tasks.filter((t) => t.status !== "done" && t.owner_id !== me && participants.some((p) => p.task_id === t.id && p.user_id === me));
-  const groups: [string, TeamTask[]][] = [
-    [SECTION.late, open.filter((t) => t.due_date && t.due_date < today)],
-    [SECTION.today, open.filter((t) => t.due_date === today)],
-    [SECTION.later, open.filter((t) => t.due_date && t.due_date > today)],
-    [SECTION.noDue, open.filter((t) => !t.due_date)],
-    [SECTION.done, mine.filter((t) => t.status === "done")],
-  ];
-  const projectName = (id: string) => projects.find((p) => p.id === id)?.name;
-  const row = (task: TeamTask) => (
-    <TaskRow key={task.id} task={task} today={today} names={names} colors={colors} progress={progress[task.id]} project={projectName(task.project_id)} me={me} />
-  );
-
-  return (
-    <>
-      {waiting.length ? (
-        <section className="flex flex-col gap-3 rounded-2xl border-2 border-attention bg-pending-soft p-4">
-          <h2 className={sectionTitleClass}>{SECTION.waiting(waiting.length)}</h2>
-          {waiting.map((task) => (
-            <div key={task.id} className="flex flex-col gap-2 rounded-[12px] bg-surface p-3.5">
-              <Link href={`/task/${task.id}`} className="text-[15px] font-semibold hover:text-brand">{task.title}</Link>
-              <p className="text-[13px] text-ink-2">
-                {task.assigned_by ? TEXT.assignedBy(names[task.assigned_by] ?? TEXT.member) : TEXT.assignedYou}
-                {task.due_date ? TEXT.dueOn(formatDay(task.due_date)) : ""}
-                {task.proposed_due_date ? TEXT.youAskedPostpone(formatDay(task.proposed_due_date)) : ""}
-              </p>
-              <RespondButtons id={task.id} today={today} size="sm" />
-            </div>
-          ))}
-        </section>
-      ) : null}
-
-      {toReview.length ? (
-        <section className="flex flex-col gap-2 rounded-2xl border-2 border-attention bg-pending-soft p-4">
-          <h2 className={sectionTitleClass}>{SECTION.toReview(toReview.length)}</h2>
-          <div className={groupClass}>{toReview.map(row)}</div>
-        </section>
-      ) : null}
-
-      <NewTaskForm projects={projects} members={members} me={me} defaultOwner="me" />
-
-      {postpones.length ? (
-        <section className="flex flex-col gap-3">
-          <h2 className={sectionTitleClass}>{SECTION.postpones}</h2>
-          <div className={groupClass}>
-            {postpones.map((task) => (
-              <div key={task.id} className={`${rowClass} flex flex-col gap-2`}>
-                <p className="text-[15px] font-semibold">{task.title}</p>
-                <p className="text-[13px] text-ink-2">{TEXT.askedPostpone(names[task.owner_id!] ?? TEXT.member, formatDay(task.proposed_due_date!))}</p>
-                <PostponeAnswer id={task.id} />
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {joined.length ? (
-        <section className="flex flex-col gap-2">
-          <h2 className={`${sectionTitleClass} flex justify-between`}>
-            {SECTION.joined}
-            <span className="text-[13px] font-normal text-ink-2">{SECTION.count(joined.length)}</span>
-          </h2>
-          <div className={groupClass}>{joined.map(row)}</div>
-        </section>
-      ) : null}
-
-      {groups.map(([label, list]) =>
-        list.length ? (
-          <section key={label} className="flex flex-col gap-2">
-            <h2 className={`${sectionTitleClass} flex justify-between`}>
-              {label}
-              <span className="text-[13px] font-normal text-ink-2">{SECTION.count(list.length)}</span>
-            </h2>
-            <ShowMore items={list.map(row)} />
-          </section>
-        ) : null,
-      )}
-
-      {!waiting.length && !toReview.length && !open.some((t) => t.due_date && t.due_date <= today) ? (
-        <p className="text-sm text-ink-2">
-          {TEXT.emptyToday}<Link href="/pool" className="font-semibold text-brand underline">{NAV.pool}</Link>
-        </p>
-      ) : null}
-    </>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // กองกลาง (M5)
@@ -134,6 +37,7 @@ type GroupKey = keyof typeof GROUPS;
 export function BoardView() {
   const { me, projects, members, tasks, names, colors, progress } = useWork();
   const params = useSearchParams();
+  const router = useRouter();
   if (!projects.length) return <NeedProject />;
   const q = {
     view: params.get("view") === "list" ? "list" : "board",
@@ -144,9 +48,6 @@ export function BoardView() {
   const href = (patch: Partial<typeof q>) => `/tasks/board?${new URLSearchParams(Object.entries({ ...q, ...patch }).filter(([, v]) => v))}`;
   const today = todayKey();
   const shown = tasks.filter((t) => (!q.project || t.project_id === q.project) && (!q.owner || t.owner_id === q.owner)).sort(compareWork);
-  const waiting = tasks.filter((t) => t.owner_id === me && t.status === "pending").sort(compareWork);
-  const toReview = tasks.filter((t) => t.status === "review" && t.reviewer_id === me).sort(compareWork);
-  const postpones = tasks.filter((t) => t.status === "pending" && t.assigned_by === me && t.proposed_due_date);
 
   const groups = new Map<string, TeamTask[]>();
   if (q.view === "list") {
@@ -159,57 +60,7 @@ export function BoardView() {
 
   return (
     <>
-      {waiting.length ? (
-        <section className="flex flex-col gap-3 rounded-2xl border-2 border-attention bg-pending-soft p-4">
-          <h2 className={sectionTitleClass}>{SECTION.waiting(waiting.length)}</h2>
-          {waiting.map((task) => (
-            <div key={task.id} className="flex flex-col gap-2 rounded-[12px] bg-surface p-3.5">
-              <Link href={`/task/${task.id}`} className="text-[15px] font-semibold hover:text-brand">{task.title}</Link>
-              <p className="text-[13px] text-ink-2">
-                {task.assigned_by ? TEXT.assignedBy(names[task.assigned_by] ?? TEXT.member) : TEXT.assignedYou}
-                {task.due_date ? TEXT.dueOn(formatDay(task.due_date)) : ""}
-                {task.proposed_due_date ? TEXT.youAskedPostpone(formatDay(task.proposed_due_date)) : ""}
-              </p>
-              <RespondButtons id={task.id} today={today} size="sm" />
-            </div>
-          ))}
-        </section>
-      ) : null}
-
-      {toReview.length ? (
-        <section className="flex flex-col gap-2 rounded-2xl border-2 border-attention bg-pending-soft p-4">
-          <h2 className={sectionTitleClass}>{SECTION.toReview(toReview.length)}</h2>
-          <div className={groupClass}>
-            {toReview.map((task) => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                today={today}
-                names={names}
-                colors={colors}
-                progress={progress[task.id]}
-                project={projects.find((p) => p.id === task.project_id)?.name}
-                me={me}
-              />
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {postpones.length ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
-          <h2 className={sectionTitleClass}>{SECTION.postpones}</h2>
-          <div className={groupClass}>
-            {postpones.map((task) => (
-              <div key={task.id} className={`${rowClass} flex flex-col gap-2`}>
-                <p className="text-[15px] font-semibold">{task.title}</p>
-                <p className="text-[13px] text-ink-2">{TEXT.askedPostpone(names[task.owner_id!] ?? TEXT.member, formatDay(task.proposed_due_date!))}</p>
-                <PostponeAnswer id={task.id} />
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
+      <AttentionCards tasks={tasks} me={me} today={today} names={names} colors={colors} progress={progress} projects={projects} />
 
       <NewTaskForm projects={projects} members={members} me={me} defaultOwner="me" />
       <nav aria-label={TEXT.groupBy} className="flex flex-col gap-2">
@@ -225,11 +76,21 @@ export function BoardView() {
             </>
           ) : null}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2 md:hidden">
+          <select aria-label={FIELD.project} className={inputClass} value={q.project} onChange={(e) => router.replace(href({ project: e.target.value }))}>
+            <option value="">{TEXT.allProjects}</option>
+            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <select aria-label={FIELD.owner} className={inputClass} value={q.owner} onChange={(e) => router.replace(href({ owner: e.target.value }))}>
+            <option value="">{FIELD.everyone}</option>
+            {people.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </div>
+        <div className="hidden flex-wrap gap-2 md:flex">
           <Link href={href({ project: "" })} className={chip(!q.project)}>{TEXT.allProjects}</Link>
           {projects.map((p) => <Link key={p.id} href={href({ project: p.id })} className={chip(q.project === p.id)}>{p.name}</Link>)}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="hidden flex-wrap gap-2 md:flex">
           <Link href={href({ owner: "" })} className={chip(!q.owner)}>{FIELD.everyone}</Link>
           {people.map(([id, name]) => <Link key={id} href={href({ owner: id })} className={chip(q.owner === id)}>{name}</Link>)}
         </div>
@@ -274,20 +135,80 @@ function TeamTabs({ base, current }: { base: string; current: string }) {
 // ---------------------------------------------------------------------------
 export function DailyView({ teamId }: { teamId: string }) {
   const { me, tasks } = useWork();
+  const todoData = useTodos();
   const existing = useDaily(teamId);
+  const [taggedIds, setTaggedIds] = useState<string[]>([]);
   const today = todayKey();
   // เติมให้ล่วงหน้าจากงานจริง (แก้ได้ก่อนส่ง) — ทดสอบใน supabase/tests/daily-prefill.test.mjs
   const { yesterday: doneYesterday, today: plannedToday, blockers: blockedNow } = dailyPrefill(tasks, me, today);
+  const myActiveTodos = todoData.ready
+    ? todoData.todos.filter((t) => !t.done_at && t.assignees.includes(me))
+    : [];
+  const toggleTag = (id: string) =>
+    setTaggedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   return (
     <>
       <TeamTabs base="/daily" current={teamId} />
-      {existing ? <p className="text-[13px] text-done">{TEXT.sentToday}</p> : null}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {existing ? <p className="text-[13px] font-medium text-done">{TEXT.sentToday}</p> : <span />}
+        <Link href="/members" className="text-[13px] font-semibold text-brand hover:underline">
+          ดูรายงานอัปเดตที่หน้าสมาชิก →
+        </Link>
+      </div>
+
+      {/* เลือกแท็กงานที่รับอยู่ เพื่อให้ระบบส่งอัปเดตไปคอมเมนต์ในงานนั้นด้วย */}
+      <section aria-label="แท็กงานที่รับอยู่" className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="inline-flex items-center gap-1.5 text-sm font-bold text-ink">
+            <Tag aria-hidden="true" className="size-4 text-brand" />
+            แท็กงานที่รับอยู่
+            {taggedIds.length > 0 ? (
+              <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-bold text-brand">
+                เลือก {taggedIds.length} งาน
+              </span>
+            ) : null}
+          </p>
+          <span className="text-xs text-ink-3">ส่งอัปเดตแล้วจะไปบันทึกในงานที่แท็ก และขึ้นที่หน้าสมาชิกด้วย</span>
+        </div>
+
+        {myActiveTodos.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {myActiveTodos.map((t) => {
+              const selected = taggedIds.includes(t.id);
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => toggleTag(t.id)}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                    selected
+                      ? "border-brand bg-brand text-on-brand shadow-xs"
+                      : "border-line bg-app/60 text-ink hover:border-brand/60 hover:bg-subtle"
+                  }`}
+                >
+                  {selected ? <Check aria-hidden="true" className="size-3.5 stroke-[2.75]" /> : null}
+                  <span className="max-w-[14rem] truncate">{t.title}</span>
+                  {t.tag ? (
+                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${selected ? "bg-white/20 text-on-brand" : "bg-surface text-ink-2"}`}>
+                      #{t.tag}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-xs text-ink-2">ยังไม่มีงานที่รับอยู่ตอนนี้ สามารถรับงานได้จากหน้า To-do list</p>
+        )}
+      </section>
+
       <ZForm
         key={teamId + JSON.stringify(existing)}
         schema="daily"
         action={submitDaily}
-        hidden={{ teamId }}
+        hidden={{ teamId, taggedTodoIds: JSON.stringify(taggedIds) }}
         defaults={{
           away: existing?.away ?? false,
           yesterday: existing?.yesterday ?? doneYesterday,
@@ -301,6 +222,7 @@ export function DailyView({ teamId }: { teamId: string }) {
           { name: "blockers", label: FIELD.blockers, placeholder: FIELD.blockersPlaceholder, hint: FIELD.blockersHint, maxLength: 1000 },
         ]}
         submit={ACTION.sendDaily}
+        onDone={() => setTaggedIds([])}
       />
     </>
   );
@@ -326,7 +248,7 @@ export function TeamView({ teamId }: { teamId: string }) {
       <nav className="flex flex-wrap gap-2 text-[13px] font-semibold" aria-label={NAV.main}>
         <TeamTabs base="/team" current={teamId} />
         <Link href="/board" className={chip(false)}>{NAV.board}</Link>
-        <Link href="/pool" className={chip(false)}>{NAV.pool}</Link>
+        <Link href="/todo" className={chip(false)}>{NAV.pool}</Link>
         <Link href={`/teams/${teamId}`} className={chip(false)}>{TEXT.manageTeam}</Link>
       </nav>
 

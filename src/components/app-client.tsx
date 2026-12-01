@@ -120,14 +120,14 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
     pathRef.current = pathname;
   }, [pathname]);
   useEffect(() => {
-    if (!userId || !SUPABASE_URL) return;
+    if (!userId || !SUPABASE_URL || !SUPABASE_KEY) return;
     const supabase = createBrowserClient(SUPABASE_URL, SUPABASE_KEY);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const refreshSoon = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        qc.invalidateQueries();
-        router.refresh();
+        void qc.invalidateQueries();
+        if (pathRef.current === "/members") router.refresh();
       }, 600);
     };
     const channel = supabase.channel("team-changes");
@@ -159,7 +159,7 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
         e.preventDefault();
         const input = document.getElementById("new-task");
         if (input) input.focus();
-        else router.push("/tasks?new=1");
+        else router.push("/todo?new=1");
       } else if (e.key === "/") {
         e.preventDefault();
         const input = document.getElementById("search-input");
@@ -168,7 +168,7 @@ export function AppClient({ unread, userId }: { unread: number; userId: string |
       } else if (key === "g") {
         lastG = Date.now();
       } else if (key === "m" && Date.now() - lastG < 1000) {
-        router.push("/tasks");
+        router.push("/todo");
       } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         // เลื่อนระหว่างแถวงาน (Enter บนลิงก์ที่โฟกัสอยู่ = เปิด ตามปกติของเบราว์เซอร์)
         const rows = [...document.querySelectorAll<HTMLElement>("a[data-row]")];

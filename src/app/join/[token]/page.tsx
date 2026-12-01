@@ -1,3 +1,4 @@
+import { DuckLoading } from "@/components/duck-loading";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -16,7 +17,7 @@ export default function JoinPage(props: PageProps<"/join/[token]">) {
     <Paper>
       <div className="mx-auto flex w-full max-w-sm flex-col gap-[18px]">
         <h1 className="text-[30px] font-bold leading-[44px]">{PAGE.join.title}</h1>
-        <Suspense fallback={<div className="h-32 animate-pulse rounded-2xl bg-subtle" />}>
+        <Suspense fallback={<DuckLoading />}>
           <Invite params={props.params} />
         </Suspense>
       </div>

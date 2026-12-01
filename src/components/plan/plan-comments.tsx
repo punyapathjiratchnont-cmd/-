@@ -14,11 +14,13 @@ import { cn } from "@/lib/utils";
 type Entity = "project" | "goal";
 type PlanComment = { id: string; body: string; created_by: string | null; created_at: string };
 
-async function fetchTalk(entity: Entity, id: string) {
+async function fetchTalk(entity: Entity, id: string, me: string) {
   const db = browserDb();
   const [comments, watch] = await Promise.all([
     db.from("plan_comments").select("id, body, created_by, created_at").eq("entity", entity).eq("entity_id", id).order("created_at").limit(200),
-    db.from("plan_watchers").select("user_id").eq("entity_id", id),
+    me
+      ? db.from("plan_watchers").select("user_id").eq("entity_id", id).eq("user_id", me)
+      : Promise.resolve({ data: [] }),
   ]);
   return { comments: (comments.data ?? []) as PlanComment[], watching: Boolean(watch.data?.length), ready: !comments.error };
 }
@@ -28,8 +30,8 @@ const when = (iso: string) => new Intl.DateTimeFormat("th-TH", { day: "numeric",
 /** คอมเมนต์ในโปรเจกต์/เป้าหมาย: พิมพ์ @ชื่อ เพื่อพูดถึง (คนนั้นได้แจ้งเตือนและติดตามอัตโนมัติ) */
 export function PlanComments({ entity, id, data }: { entity: Entity; id: string; data: PlanData }) {
   const qc = useQueryClient();
-  const key = ["planTalk", id];
-  const talk = useQuery({ queryKey: key, queryFn: () => fetchTalk(entity, id), refetchInterval: 30_000 });
+  const key = ["planTalk", id, data.me];
+  const talk = useQuery({ queryKey: key, queryFn: () => fetchTalk(entity, id, data.me), refetchInterval: 30_000 });
   const [body, setBody] = useState("");
   const refresh = () => qc.invalidateQueries({ queryKey: key });
   const send = useAction(addPlanComment, { onDone: () => (setBody(""), refresh()) });

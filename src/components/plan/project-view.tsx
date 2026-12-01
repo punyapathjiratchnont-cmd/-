@@ -560,7 +560,7 @@ function Updates({
                     ? h === "on_track"
                       ? "border-done bg-done text-white"
                       : h === "at_risk"
-                        ? "border-amber-500 bg-amber-500 text-white"
+                        ? "border-pending bg-pending text-white"
                         : "border-danger bg-danger text-white"
                     : "border-line bg-surface text-ink-2 hover:border-brand/50",
                 )}

@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useLocalStorage } from "@/hooks/use-local-storage";
 import { browserDb } from "@/hooks/use-work";
 import { fetchAlerts, markAlertsRead, type Alert, type AlertKind, type MonthSummary } from "@/lib/alerts";
+import { qk } from "@/lib/queries";
 import { ALERT } from "@/lib/th";
 import { showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -46,8 +47,12 @@ function SummaryList({ title, items }: { title: string; items: string[] }) {
 /** เด้งครั้งเดียวต่อเดือนต่อเครื่อง เมื่อเปิดแอปครั้งแรกของเดือนนั้น */
 function MonthPopup({ me, summary }: { me: string; summary: MonthSummary }) {
   const [seen, setSeen] = useLocalStorage(`calender:month-seen:${me}`);
-  if (seen === summary.month) return null;
-  const close = () => setSeen(summary.month);
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed || seen === summary.month) return null;
+  const close = () => {
+    setDismissed(true);
+    setSeen(summary.month);
+  };
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto text-ink">
@@ -91,7 +96,9 @@ export function NotificationBell() {
     if (error) {
       qc.setQueryData(KEY, before);
       showToast({ text: ALERT.markFailed, tone: "error", action: { label: ALERT.retry, run: () => markRead(ids) } });
+      return;
     }
+    void qc.invalidateQueries({ queryKey: qk.notifications });
     router.refresh(); // ตัวเลขบนไอคอนแอป/แท็บมาจากเซิร์ฟเวอร์
   };
 
@@ -107,7 +114,7 @@ export function NotificationBell() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={unread ? `${ALERT.title} (${ALERT.unread(unread)})` : ALERT.title}
-        className="fixed top-5 right-20 z-30 flex size-12 cursor-pointer items-center justify-center rounded-full border border-line bg-surface shadow-md transition-transform hover:scale-105 active:scale-95"
+        className="fixed top-[max(1.25rem,env(safe-area-inset-top))] right-20 z-30 flex size-12 cursor-pointer items-center justify-center rounded-full border border-line bg-surface shadow-md transition-transform hover:scale-105 active:scale-95"
       >
         <Bell aria-hidden="true" className="size-5" />
         {unread ? (

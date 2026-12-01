@@ -11,8 +11,14 @@ export type FormState = { error?: string; message?: string };
 
 /** URL ที่ให้ Supabase ส่งกลับมา — Supabase รับเฉพาะ URL ที่อยู่ในรายการ Redirect URLs */
 async function callbackUrl(next: string): Promise<string> {
-  const origin = (await headers()).get("origin");
-  return `${origin}/auth/callback?next=${encodeURIComponent(next)}`;
+  const envSite = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "");
+  if (envSite) return `${envSite}/auth/callback?next=${encodeURIComponent(next)}`;
+  const h = await headers();
+  const origin = h.get("origin");
+  if (origin && origin !== "null") return `${origin}/auth/callback?next=${encodeURIComponent(next)}`;
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}/auth/callback?next=${encodeURIComponent(next)}`;
 }
 
 export async function signInWithEmail(_prev: FormState, formData: FormData): Promise<FormState> {

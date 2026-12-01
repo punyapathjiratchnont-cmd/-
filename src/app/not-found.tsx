@@ -11,10 +11,10 @@ export default function NotFound() {
         <p className="text-sm text-ink-2">หน้านี้อาจถูกย้ายหรือไม่มีอยู่แล้ว กลับไปเริ่มต้นที่หน้าแรกได้เลย</p>
         <div className="mt-2 flex flex-wrap justify-center gap-2">
           <Link
-            href="/stats"
+            href="/my"
             className="inline-flex h-11 items-center justify-center rounded-xl bg-brand px-5 text-sm font-semibold text-on-brand transition hover:opacity-90"
           >
-            กลับหน้าแรก
+            กลับหน้าปฏิทิน
           </Link>
           <Link
             href="/todo"

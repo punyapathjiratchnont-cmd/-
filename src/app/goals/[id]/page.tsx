@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { ProjectView } from "@/components/plan/project-view";
 import { Prefetch } from "@/components/prefetch";
 import { ProfileGate } from "@/components/profile-gate";
-import { ProjectViewSkeleton } from "@/components/skeletons";
+import { DuckLoading } from "@/components/duck-loading";
 import { PLAN } from "@/lib/th";
 
 export const metadata = { title: `${PLAN.project} | Calender` };
@@ -23,7 +23,7 @@ export default function Page(props: { params: Promise<{ id: string }> }) {
         <ProfileGate next="/goals" />
       </Suspense>
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 pt-12">
-        <Suspense fallback={<ProjectViewSkeleton />}>
+        <Suspense fallback={<DuckLoading />}>
           <Content params={props.params} />
         </Suspense>
       </div>

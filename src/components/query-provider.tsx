@@ -9,6 +9,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
     () =>
       new QueryClient({
         defaultOptions: {
+          queries: { staleTime: 30_000 },
           // ข้อผิดพลาดจากกติกา (เช่น มีคนหยิบไปแล้ว) ไม่ลองซ้ำ ลองซ้ำเฉพาะปัญหาเครือข่าย
           mutations: { retry: (count, error) => count < 2 && error instanceof TypeError, networkMode: "online" },
         },

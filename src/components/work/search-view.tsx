@@ -143,6 +143,7 @@ export function SearchView() {
         </select>
         <select aria-label={SEARCH.label} value={f.label} onChange={(e) => set({ label: e.target.value })} className={select}>
           <option value="">{SEARCH.allLabels}</option>
+          {labels.length ? null : <option disabled>{SEARCH.noLabels}</option>}
           {labels.map((l) => (
             <option key={l} value={l}>
               @{l}
@@ -155,6 +156,12 @@ export function SearchView() {
           <option value="4">{PRIORITY[4]}</option>
         </select>
       </div>
+
+      {labels.length ? null : (
+        <p className="text-[13px] text-ink-2">
+          {SEARCH.noLabels} · {SEARCH.noLabelsHint}
+        </p>
+      )}
 
       <div role="group" aria-label={SEARCH.views} className="flex flex-wrap gap-2">
         {DEFAULT_VIEWS.map((v) => (

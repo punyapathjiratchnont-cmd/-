@@ -1,7 +1,8 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { firstTeamId, Prefetch } from "@/components/prefetch";
 import { ProfileLauncher } from "@/components/profile-launcher";
-import { TeamOverviewSkeleton } from "@/components/skeletons";
+import { DuckLoading } from "@/components/duck-loading";
 import { TeamOverview } from "@/components/team-overview";
 import { StalePoolBanner } from "@/components/work/pool-view";
 import { NeedProject } from "@/components/work/need-project";
@@ -56,6 +57,8 @@ async function TeamProfileGate() {
 }
 
 async function TeamContent({ searchParams }: { searchParams: PageProps<"/team">["searchParams"] }) {
+  // อ่านต่อคำขอ (มีการใช้เวลาปัจจุบันข้างใน) ห้ามคำนวณตอน prerender
+  await connection();
   const { team } = await searchParams;
   const teamId = await firstTeamId(typeof team === "string" ? team : undefined);
   if (!teamId) return <NeedProject />;
@@ -85,7 +88,7 @@ export default function Page(props: PageProps<"/team">) {
             ติดตามความคืบหน้างานจาก To-do list และอัปเดตประจำวันของทุกคนในทีม
           </p>
         </header>
-        <Suspense fallback={<TeamOverviewSkeleton />}>
+        <Suspense fallback={<DuckLoading />}>
           <TeamContent searchParams={props.searchParams} />
         </Suspense>
       </div>

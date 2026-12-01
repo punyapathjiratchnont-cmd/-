@@ -1,4 +1,4 @@
-﻿import "server-only";
+import "server-only";
 import { createClient as createSupabase } from "@supabase/supabase-js";
 import { sendNotification, setVapidDetails, type PushSubscription } from "web-push";
 import { SUPABASE_URL } from "@/lib/supabase/config";
@@ -7,12 +7,37 @@ import { APP } from "@/lib/th";
 export type PushPayload = { body: string; url: string; badge?: number };
 type Sub = { endpoint: string; p256dh: string; auth: string };
 
+const ALLOWED_PUSH_HOSTS = [
+  "fcm.googleapis.com",
+  "android.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "updates-autopush.stage.mozaws.net",
+];
+const ALLOWED_PUSH_SUFFIXES = [".push.apple.com", ".notify.windows.com", ".push.services.mozilla.com"];
+
+/** ตรวจว่า Web Push endpoint เป็น HTTPS ของผู้ให้บริการ Push จริง ป้องกัน SSRF */
+export function isAllowedPushEndpoint(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:") return false;
+    const host = u.hostname.toLowerCase();
+    return ALLOWED_PUSH_HOSTS.includes(host) || ALLOWED_PUSH_SUFFIXES.some((s) => host.endsWith(s));
+  } catch {
+    return false;
+  }
+}
+
 function ready(): boolean {
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
   if (!pub || !priv) return false;
-  setVapidDetails(process.env.VAPID_SUBJECT || "mailto:admin@example.com", pub, priv);
-  return true;
+  try {
+    setVapidDetails(process.env.VAPID_SUBJECT || "mailto:admin@example.com", pub, priv);
+    return true;
+  } catch (err) {
+    console.error("[push] invalid VAPID config", err);
+    return false;
+  }
 }
 
 /** ส่งถึงอุปกรณ์ทีละเครื่อง คืน endpoint ที่หมดอายุแล้ว (ควรลบทิ้ง) */
@@ -22,9 +47,13 @@ export async function sendPush(subs: Sub[], payload: PushPayload): Promise<{ sen
   let sent = 0;
   await Promise.all(
     subs.map(async (s) => {
+      if (!isAllowedPushEndpoint(s.endpoint)) {
+        expired.push(s.endpoint);
+        return;
+      }
       const target: PushSubscription = { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } };
       try {
-        await sendNotification(target, JSON.stringify(payload), { TTL: 60 * 60 * 24 });
+        await sendNotification(target, JSON.stringify(payload), { TTL: 60 * 60 * 24, timeout: 8000 });
         sent++;
       } catch (error) {
         const code = (error as { statusCode?: number }).statusCode;
@@ -48,10 +77,17 @@ export async function dispatchNotifications(): Promise<{ pushed: number; emailed
   let pushed = 0;
   const batch = await admin.rpc("take_push_batch");
   if (batch.error) console.error("[push] take_push_batch", batch.error.message);
-  for (const row of (batch.data ?? []) as (Sub & { body: string; url: string; unread: number })[]) {
-    const result = await sendPush([row], { body: row.body, url: row.url, badge: Number(row.unread) });
-    pushed += result.sent;
-    if (result.expired.length) await admin.from("push_subscriptions").delete().in("endpoint", result.expired);
+  const pushRows = (batch.data ?? []) as (Sub & { body: string; url: string; unread: number })[];
+  const expiredAll: string[] = [];
+  await Promise.allSettled(
+    pushRows.map(async (row) => {
+      const result = await sendPush([row], { body: row.body, url: row.url, badge: Number(row.unread) });
+      pushed += result.sent;
+      expiredAll.push(...result.expired);
+    }),
+  );
+  if (expiredAll.length) {
+    await admin.from("push_subscriptions").delete().in("endpoint", [...new Set(expiredAll)]);
   }
 
   let emailed = 0;
@@ -59,20 +95,24 @@ export async function dispatchNotifications(): Promise<{ pushed: number; emailed
   const from = process.env.EMAIL_FROM;
   if (key && from) {
     const emails = await admin.rpc("take_email_batch");
-    for (const mail of (emails.data ?? []) as { email: string; bodies: string[] }[]) {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          from,
-          to: mail.email,
-          subject: APP.emailSubject,
-          text: APP.emailBody(mail.bodies),
-        }),
-      });
-      if (res.ok) emailed++;
-      else console.error("[email] ส่งไม่สำเร็จ", res.status);
-    }
+    const mailRows = (emails.data ?? []) as { email: string; bodies: string[] }[];
+    await Promise.allSettled(
+      mailRows.map(async (mail) => {
+        const res = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(8000),
+          body: JSON.stringify({
+            from,
+            to: mail.email,
+            subject: APP.emailSubject,
+            text: APP.emailBody(mail.bodies),
+          }),
+        });
+        if (res.ok) emailed++;
+        else console.error("[email] ส่งไม่สำเร็จ", res.status);
+      }),
+    );
   }
   return { pushed, emailed };
 }

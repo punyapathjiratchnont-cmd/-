@@ -12,6 +12,7 @@ const csp = [
   `connect-src 'self' ${supabase} ${supabase.replace(/^https/, "wss")}`,
   "worker-src 'self'",
   "manifest-src 'self'",
+  "object-src 'none'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   `form-action 'self' ${supabase} https://accounts.google.com`,
@@ -19,7 +20,12 @@ const csp = [
 
 const nextConfig: NextConfig = {
   async redirects() {
-    return ["/calendar", "/tasks"].map((source) => ({ source, destination: "/my", permanent: false }));
+    // งานของฉันและกองกลางรวมอยู่ในหน้า To-do แล้ว
+    return [
+      { source: "/calendar", destination: "/my", permanent: false },
+      { source: "/tasks", destination: "/todo", permanent: false },
+      { source: "/pool", destination: "/todo", permanent: false },
+    ];
   },
   async headers() {
     return [
@@ -28,6 +34,8 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "Content-Security-Policy", value: csp },
           { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],

@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   FileArchive,
   FileCode,
@@ -13,11 +13,13 @@ import {
   Presentation,
   X,
 } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { browserDb } from "@/hooks/use-work";
+import { qk } from "@/lib/queries";
 import { TODO } from "@/lib/th";
+import { showToast } from "@/lib/toast";
 import type { TodoFile } from "@/lib/todo";
-import { getFileTypeInfo, isImageFile, listTodoFiles, type FileKind } from "@/lib/todo-files";
+import { FILE_MAX, getFileTypeInfo, isImageFile, listTodoFiles, removeTodoFiles, uploadTodoFiles, type FileKind } from "@/lib/todo-files";
 import { cn } from "@/lib/utils";
 
 export const formatFileSize = (n: number) =>
@@ -261,5 +263,58 @@ export function PendingFileGrid({ files, onRemove }: { files: File[]; onRemove: 
         </li>
       ))}
     </ul>
+  );
+}
+
+/** ไฟล์แนบในหน้ารายละเอียดงาน: แนบ/ลบได้ พรีวิวรูป และลงประวัติงานทุกครั้ง */
+export function TaskFiles({ taskId }: { taskId: string }) {
+  const qc = useQueryClient();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const key = ["todoFiles", taskId];
+  const { data: files = [] } = useQuery({ queryKey: key, queryFn: () => listTodoFiles(browserDb(), taskId), staleTime: 60_000 });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: key });
+    qc.invalidateQueries({ queryKey: qk.task(taskId) });
+  };
+
+  const upload = async (list: FileList | null) => {
+    if (!list?.length) return;
+    const picked = [...list];
+    const tooBig = picked.filter((f) => f.size > FILE_MAX).map((f) => f.name);
+    setBusy(true);
+    try {
+      const db = browserDb();
+      const ok = picked.filter((f) => f.size <= FILE_MAX);
+      const failed = await uploadTodoFiles(db, taskId, ok);
+      for (const f of ok.filter((f) => !failed.includes(f.name))) await db.rpc("log_attachment", { p_task_id: taskId, p_added: true, p_name: f.name });
+      if (tooBig.length) showToast({ text: TODO.tooBig(tooBig.join(", ")) });
+      else if (failed.length) showToast({ text: TODO.uploadFailed(failed.join(", ")) });
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+      refresh();
+    }
+  };
+
+  const remove = async (f: TodoFile) => {
+    if (!window.confirm(TODO.confirmFile(f.name))) return;
+    const db = browserDb();
+    const error = await removeTodoFiles(db, [f.path]);
+    if (error) showToast({ text: TODO.removeFailed });
+    else await db.rpc("log_attachment", { p_task_id: taskId, p_added: false, p_name: f.name });
+    refresh();
+  };
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-base font-bold">{TODO.files}</h2>
+      {files.length ? <TodoFileGrid files={files} onRemove={remove} /> : null}
+      <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:border-brand hover:text-brand">
+        <Paperclip aria-hidden="true" className="size-4" />
+        {busy ? TODO.uploading : TODO.attach}
+        <input ref={input} type="file" multiple className="sr-only" disabled={busy} onChange={(e) => upload(e.target.files)} />
+      </label>
+    </section>
   );
 }

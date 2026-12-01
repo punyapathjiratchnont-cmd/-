@@ -20,22 +20,28 @@ function decodeName(key: string) {
   }
 }
 
-/** คืนรายชื่อไฟล์ที่อัปโหลดไม่สำเร็จ (รวมไฟล์ที่ใหญ่เกิน) */
+const BLOCKED_EXTS = new Set(["svg", "html", "htm", "xhtml", "js", "mjs", "cjs", "exe", "bat", "cmd", "sh", "ps1", "msi"]);
+const BLOCKED_MIMES = new Set(["image/svg+xml", "text/html", "application/xhtml+xml", "text/javascript", "application/javascript"]);
+
+/** คืนรายชื่อไฟล์ที่อัปโหลดไม่สำเร็จ (รวมไฟล์ที่ใหญ่เกินหรือชนิดไม่อนุญาต) */
 export async function uploadTodoFiles(db: SupabaseClient, todoId: string, files: File[]): Promise<string[]> {
   const failed: string[] = [];
   for (const [index, file] of files.entries()) {
-    if (file.size > FILE_MAX) {
+    const ext = fileExt(file.name);
+    const mime = (file.type ?? "").toLowerCase();
+    if (file.size > FILE_MAX || BLOCKED_EXTS.has(ext) || BLOCKED_MIMES.has(mime)) {
       failed.push(file.name);
       continue;
     }
     const path = `${todoId}/${Date.now()}${index}_${encodeName(file.name)}`;
-    const { error } = await db.storage.from(FILE_BUCKET).upload(path, file, { contentType: file.type || undefined });
+    const contentType = isImageFile(file.name, mime) ? mime || undefined : "application/octet-stream";
+    const { error } = await db.storage.from(FILE_BUCKET).upload(path, file, { contentType });
     if (error) failed.push(file.name);
   }
   return failed;
 }
 
-const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "bmp", "ico", "heic"]);
+const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "ico", "heic"]);
 
 export type FileKind = "image" | "pdf" | "doc" | "sheet" | "slide" | "video" | "audio" | "archive" | "code" | "file";
 
@@ -52,7 +58,9 @@ export function fileExt(name: string): string {
 }
 
 export function isImageFile(name: string, mimeType?: string): boolean {
-  if (mimeType?.startsWith("image/")) return true;
+  const mime = (mimeType ?? "").toLowerCase();
+  if (mime === "image/svg+xml") return false;
+  if (mime.startsWith("image/")) return true;
   return IMAGE_EXTS.has(fileExt(name));
 }
 
@@ -94,20 +102,27 @@ export async function listTodoFiles(db: SupabaseClient, todoId: string): Promise
   const bucket = db.storage.from(FILE_BUCKET);
   const { data, error } = await bucket.list(todoId, { sortBy: { column: "created_at", order: "asc" } });
   if (error || !data?.length) return [];
-  const paths = data.map((f) => `${todoId}/${f.name}`);
-  const signed = await bucket.createSignedUrls(paths, 3600);
-  return data.map((f, i) => {
+  const items = data.map((f) => {
     const name = decodeName(f.name);
     const mimeType = String(f.metadata?.mimetype ?? "") || undefined;
-    return {
-      path: paths[i],
-      name,
-      size: Number(f.metadata?.size ?? 0),
-      image: isImageFile(name, mimeType),
-      mimeType,
-      url: signed.data?.[i]?.signedUrl ?? undefined,
-    };
+    return { path: `${todoId}/${f.name}`, name, size: Number(f.metadata?.size ?? 0), mimeType, image: isImageFile(name, mimeType) };
   });
+  const imagePaths = items.filter((x) => x.image).map((x) => x.path);
+  const otherPaths = items.filter((x) => !x.image).map((x) => x.path);
+  const [imgSigned, otherSigned] = await Promise.all([
+    imagePaths.length ? bucket.createSignedUrls(imagePaths, 3600) : Promise.resolve({ data: [] }),
+    otherPaths.length ? bucket.createSignedUrls(otherPaths, 3600, { download: true }) : Promise.resolve({ data: [] }),
+  ]);
+  const urlMap = new Map<string, string>();
+  imagePaths.forEach((p, i) => {
+    const u = imgSigned.data?.[i]?.signedUrl;
+    if (u) urlMap.set(p, u);
+  });
+  otherPaths.forEach((p, i) => {
+    const u = otherSigned.data?.[i]?.signedUrl;
+    if (u) urlMap.set(p, u);
+  });
+  return items.map((item) => ({ ...item, url: urlMap.get(item.path) }));
 }
 
 export async function removeTodoFiles(db: SupabaseClient, paths: string[]) {
